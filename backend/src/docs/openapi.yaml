@@ -1,0 +1,576 @@
+openapi: 3.0.3
+info:
+  title: Clinic Booking API
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000/api
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    UserRole:
+      type: string
+      enum: [PATIENT, DOCTOR, ADMIN]
+
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        full_name: { type: string }
+        phone: { type: string }
+        role: { $ref: '#/components/schemas/UserRole' }
+
+    PatientProfile:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        user_id: { type: integer, format: int64 }
+        dob: { type: string, format: date }
+        gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        address: { type: string }
+        insurance_code: { type: string }
+
+    Dependent:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        patient_id: { type: integer, format: int64 }
+        full_name: { type: string }
+        dob: { type: string, format: date }
+        gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        relationship: { type: string }
+
+    Specialty:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+
+    Clinic:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        address: { type: string }
+
+    Doctor:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        user: { $ref: '#/components/schemas/User' }
+        clinic: { $ref: '#/components/schemas/Clinic' }
+        specialty: { $ref: '#/components/schemas/Specialty' }
+        bio: { type: string }
+        experience_years: { type: integer }
+        avg_rating: { type: number, format: float }
+
+    AppointmentStatus:
+      type: string
+      enum:
+        - PENDING
+        - CONFIRMED
+        - CANCELLED_BY_PATIENT
+        - CANCELLED_BY_DOCTOR
+        - COMPLETED
+        - NO_SHOW
+
+    Appointment:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        patient_profile_id: { type: integer, format: int64 }
+        dependent_id: { type: integer, format: int64, nullable: true }
+        doctor_id: { type: integer, format: int64 }
+        clinic_id: { type: integer, format: int64 }
+        scheduled_at: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/AppointmentStatus' }
+        reason: { type: string }
+
+    MedicalRecord:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        appointment_id: { type: integer, format: int64 }
+        patient_profile_id: { type: integer, format: int64 }
+        doctor_id: { type: integer, format: int64 }
+        diagnosis: { type: string }
+        treatment_plan: { type: string }
+        note: { type: string }
+        followup_date: { type: string, format: date }
+
+    Feedback:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        appointment_id: { type: integer, format: int64 }
+        doctor_id: { type: integer, format: int64 }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      summary: Đăng ký tài khoản bệnh nhân
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, full_name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 6 }
+                fullName: { type: string }
+                phone: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /auth/login:
+    post:
+      summary: Đăng nhập
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: { type: string }
+                  user: { $ref: '#/components/schemas/User' }
+
+  /me:
+    get:
+      summary: Lấy thông tin user hiện tại
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  # ====== BỆNH NHÂN ======
+  /patients/profile:
+    get:
+      summary: Xem hồ sơ cá nhân
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientProfile'
+    put:
+      summary: Cập nhật hồ sơ cá nhân
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientProfile'
+      responses:
+        '200':
+          description: Updated
+
+  /patients/dependents:
+    get:
+      summary: Danh sách người phụ thuộc
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Dependent' }
+    post:
+      summary: Thêm người phụ thuộc
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dependent'
+      responses:
+        '201':
+          description: Created
+
+  /patients/dependents/{id}:
+    delete:
+      summary: Xóa người phụ thuộc
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      responses:
+        '204':
+          description: Deleted
+
+  # TÌM BÁC SĨ / CHUYÊN KHOA
+  /doctors:
+    get:
+      summary: Tìm bác sĩ/chuyên khoa
+      parameters:
+        - in: query
+          name: specialty_id
+          schema: { type: integer }
+        - in: query
+          name: clinic_id
+          schema: { type: integer }
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Doctor' }
+
+  # ĐẶT LỊCH, HỦY / ĐỔI LỊCH
+  /appointments:
+    get:
+      summary: Danh sách lịch hẹn của user (bệnh nhân hoặc bác sĩ)
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+        - in: query
+          name: role
+          schema: { type: string, enum: [PATIENT, DOCTOR] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Appointment' }
+    post:
+      summary: Đặt lịch khám
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctor_id, scheduled_at]
+              properties:
+                doctor_id: { type: integer }
+                dependent_id: { type: integer, nullable: true }
+                clinic_id: { type: integer }
+                scheduled_at: { type: string, format: date-time }
+                reason: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+
+  /appointments/{id}/cancel:
+    post:
+      summary: Hủy lịch khám
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: Cancelled
+
+  /appointments/{id}/confirm:
+    post:
+      summary: Bác sĩ/Phòng khám xác nhận lịch
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Confirmed
+
+  # HỒ SƠ KHÁM
+  /appointments/{id}/medical-record:
+    get:
+      summary: Xem hồ sơ khám (bệnh án) của 1 lần khám
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalRecord'
+
+    post:
+      summary: Bác sĩ tạo/cập nhật hồ sơ bệnh án cho lịch hẹn
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicalRecord'
+      responses:
+        '200':
+          description: Saved
+
+  # ĐÁNH GIÁ / FEEDBACK BÁC SĨ
+  /appointments/{id}/feedback:
+    post:
+      summary: Bệnh nhân đánh giá bác sĩ sau khám
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string }
+      responses:
+        '201':
+          description: Created
+
+  # CHAT AI GỢI Ý BÁC SĨ
+  /ai/chat/sessions:
+    post:
+      summary: Tạo session chat AI (bắt đầu tư vấn)
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '201':
+          description: Created
+
+  /ai/chat/sessions/{id}/messages:
+    post:
+      summary: Gửi tin nhắn lên AI, trả về gợi ý (bác sĩ/chuyên khoa)
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: path
+          name: id
+          schema: { type: integer }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reply: { type: string }
+                  suggested_specialty: { $ref: '#/components/schemas/Specialty' }
+                  suggested_doctors:
+                    type: array
+                    items: { $ref: '#/components/schemas/Doctor' }
+
+  # ====== DOCTOR: LỊCH & THỐNG KÊ CÁ NHÂN ======
+  /doctor/me/statistics:
+    get:
+      summary: Thống kê hiệu suất cá nhân
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_patients: { type: integer }
+                  total_appointments: { type: integer }
+                  by_day:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        count: { type: integer }
+                  comeback_rate: { type: number, format: float }
+                  avg_rating: { type: number, format: float }
+                  peak_hours:
+                    type: array
+                    items:
+                      type: string  # ví dụ "09:00-11:00"
+
+  # ====== ADMIN ======
+  /admin/users:
+    get:
+      summary: Quản trị - danh sách user
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - in: query
+          name: role
+          schema: { $ref: '#/components/schemas/UserRole' }
+      responses:
+        '200':
+          description: OK
+
+  /admin/doctors:
+    post:
+      summary: Tạo bác sĩ (gắn user + profile)
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user: { $ref: '#/components/schemas/User' }
+                doctor_profile:
+                  type: object
+                  properties:
+                    clinic_id: { type: integer }
+                    specialty_id: { type: integer }
+                    bio: { type: string }
+      responses:
+        '201':
+          description: Created
+
+  /admin/clinics:
+    get:
+      summary: Danh sách phòng khám
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+
+    post:
+      summary: Tạo phòng khám
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Clinic'
+      responses:
+        '201':
+          description: Created
+
+  /admin/services:
+    get:
+      summary: Quản lý dịch vụ - bảng giá
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: Tạo dịch vụ mới
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Service'
+      responses:
+        '201':
+          description: Created
+
+  /admin/statistics/overview:
+    get:
+      summary: Thống kê tổng quan phòng khám + dashboard real-time
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_users: { type: integer }
+                  total_doctors: { type: integer }
+                  total_appointments_today: { type: integer }
+                  appointments_by_status:
+                    type: object
+                    additionalProperties: { type: integer }
+                  busy_clinics:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        clinic: { $ref: '#/components/schemas/Clinic' }
+                        appointments_today: { type: integer }
