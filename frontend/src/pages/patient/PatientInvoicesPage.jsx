@@ -93,7 +93,6 @@ export default function PatientInvoicesPage() {
 
     return (
         <div className="space-y-4">
-            {/* Title box giống PatientFeedback */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="text-2xl font-semibold text-slate-800">
                     Hóa đơn

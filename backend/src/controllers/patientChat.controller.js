@@ -60,7 +60,7 @@ Tin nhắn bệnh nhân: """${message}"""
 `.trim();
 
     const ai = await openai.responses.create({
-        model: "gpt-4.1-mini",
+        model: "gpt-5-nano",
         input: prompt,
         text: {
             format: {

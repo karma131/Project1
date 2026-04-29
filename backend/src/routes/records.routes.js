@@ -14,7 +14,7 @@ import { requireRole } from "../middlewares/requireRole.js";
 const router = express.Router();
 
 router.post("/", requireAuth, requireRole("doctor"), createRecord); // gắn với appointmentId
-router.get("/", requireAuth, listRecords); // doctor/admin/patient (lọc theo quyền)
+router.get("/", requireAuth, listRecords); // doctor/admin/patient
 router.get("/:id", requireAuth, getRecord);
 
 router.patch("/:id", requireAuth, requireRole("doctor"), updateRecord);

@@ -380,10 +380,10 @@ export default function AdminInvoicesPage() {
                                         </div>
                                     </div>
 
-                                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                                    {/* <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
                                         Ghi chú: Trang này quản lý “hóa đơn” theo dịch vụ trong bệnh án. Phần duyệt/chấp nhận
                                         thanh toán nằm ở trang Payment riêng.
-                                    </div>
+                                    </div> */}
                                 </>
                             )}
                         </>
