@@ -1,6 +1,8 @@
 import { PrismaClient } from "../../generated/prisma/index.js";
+import { notifyAppointmentCreated, notifyAppointmentStatus } from "../utils/notifications.js";
 
 const prisma = new PrismaClient();
+const APPOINTMENT_SLOT_MINUTES = 30;
 
 function getUserId(req) {
   return req.user?.userId ?? req.user?.id ?? null;
@@ -11,6 +13,123 @@ function parsePagination(query = {}) {
   const limit = Math.min(50, Math.max(1, Number(query.limit || 10)));
   const skip = (page - 1) * limit;
   return { page, limit, skip };
+}
+
+function matchDayOfWeek(slotDayOfWeek, jsDay) {
+  return Number(slotDayOfWeek) % 7 === jsDay;
+}
+
+function getTimeParts(value) {
+  const d = new Date(value);
+  return { h: d.getUTCHours(), m: d.getUTCMinutes() };
+}
+
+function dayRange(date) {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
+}
+
+function overlaps(aStart, aEnd, bStart, bEnd) {
+  return Math.max(aStart, bStart) < Math.min(aEnd, bEnd);
+}
+
+function doctorWorksAt(doctor, scheduledAt, durationMinutes) {
+  const dayStart = new Date(scheduledAt);
+  dayStart.setHours(0, 0, 0, 0);
+  const jsDay = dayStart.getDay();
+  const startMs = scheduledAt.getTime();
+  const endMs = startMs + Number(durationMinutes || 30) * 60000;
+
+  return (doctor.workingSlots || []).some((slot) => {
+    if (slot.isActive === false || !matchDayOfWeek(slot.dayOfWeek, jsDay)) return false;
+
+    const { h: sh, m: sm } = getTimeParts(slot.startTime);
+    const { h: eh, m: em } = getTimeParts(slot.endTime);
+
+    const slotStart = new Date(dayStart);
+    slotStart.setHours(sh, sm, 0, 0);
+
+    const slotEnd = new Date(dayStart);
+    slotEnd.setHours(eh, em, 0, 0);
+
+    return startMs >= slotStart.getTime() && endMs <= slotEnd.getTime();
+  });
+}
+
+async function chooseDoctorForAppointment({ doctorId, specialtyId, preferredDoctorId, scheduledAt, durationMinutes }) {
+  const duration = Number(durationMinutes || APPOINTMENT_SLOT_MINUTES);
+  const { start, end } = dayRange(scheduledAt);
+  const startMs = scheduledAt.getTime();
+  const endMs = startMs + duration * 60000;
+
+  const where = doctorId
+    ? { id: Number(doctorId) }
+    : { specialtyId: Number(specialtyId) };
+
+  const doctors = await prisma.doctor.findMany({
+    where,
+    include: {
+      user: true,
+      specialty: true,
+      clinic: true,
+      workingSlots: true,
+      appointments: {
+        where: {
+          scheduledAt: { gte: start, lt: end },
+          status: { in: ["PENDING", "CONFIRMED"] },
+        },
+        select: { id: true, scheduledAt: true, durationMinutes: true },
+      },
+    },
+  });
+
+  if (!doctors.length) {
+    const err = new Error(doctorId ? "Không tìm thấy bác sĩ" : "Không tìm thấy bác sĩ thuộc chuyên khoa đã chọn");
+    err.status = 404;
+    throw err;
+  }
+
+  const candidates = doctors
+    .filter((doctor) => doctorWorksAt(doctor, scheduledAt, duration))
+    .map((doctor) => {
+      const hasConflict = (doctor.appointments || []).some((appointment) => {
+        const apptStart = new Date(appointment.scheduledAt).getTime();
+        const apptEnd = apptStart + Number(appointment.durationMinutes || 30) * 60000;
+        return overlaps(startMs, endMs, apptStart, apptEnd);
+      });
+
+      return {
+        doctor,
+        hasConflict,
+        dailyLoad: (doctor.appointments || []).length,
+      };
+    })
+    .filter((item) => !item.hasConflict);
+
+  if (!candidates.length) {
+    const err = new Error("Không có bác sĩ phù hợp hoặc còn trống trong khung giờ đã chọn");
+    err.status = 409;
+    throw err;
+  }
+
+  const preferred = preferredDoctorId
+    ? candidates.find((item) => Number(item.doctor.id) === Number(preferredDoctorId))
+    : null;
+
+  if (preferred) return { doctor: preferred.doctor, assignmentReason: "Ưu tiên bác sĩ theo nguyện vọng của bệnh nhân" };
+
+  const [best] = candidates.sort((a, b) => {
+    if (a.dailyLoad !== b.dailyLoad) return a.dailyLoad - b.dailyLoad;
+    const ratingA = Number(a.doctor.avgRating || 0);
+    const ratingB = Number(b.doctor.avgRating || 0);
+    if (ratingA !== ratingB) return ratingB - ratingA;
+    return Number(b.doctor.experienceYears || 0) - Number(a.doctor.experienceYears || 0);
+  });
+
+  return { doctor: best.doctor, assignmentReason: "Tự phân công bác sĩ có tải công việc hợp lý nhất" };
 }
 
 async function getMyPatientProfileOrThrow(req) {
@@ -62,6 +181,8 @@ export async function getMe(req, res) {
           fullName: profile.user.fullName,
           email: profile.user.email,
           phone: profile.user.phone,
+          avatar: profile.user.avatar,
+          avatarUrl: profile.user.avatar,
           status: profile.user.status,
         },
       },
@@ -113,6 +234,8 @@ export async function updateMe(req, res) {
           fullName: updated.user.fullName,
           email: updated.user.email,
           phone: updated.user.phone,
+          avatar: updated.user.avatar,
+          avatarUrl: updated.user.avatar,
           status: updated.user.status,
         },
       },
@@ -278,10 +401,10 @@ export async function getMyAppointmentById(req, res) {
 export async function createAppointment(req, res) {
   try {
     const profile = await getMyPatientProfileOrThrow(req);
-    const { doctorId, clinicId, scheduledAt, reason, dependentId } = req.body || {};
+    const { doctorId, specialtyId, preferredDoctorId, clinicId, scheduledAt, reason, dependentId } = req.body || {};
 
-    if (!doctorId || !scheduledAt) {
-      return res.status(400).json({ message: "Thiếu doctorId, scheduledAt" });
+    if (!scheduledAt || (!doctorId && !specialtyId)) {
+      return res.status(400).json({ message: "Thiếu scheduledAt và doctorId hoặc specialtyId" });
     }
 
     const when = new Date(scheduledAt);
@@ -289,18 +412,34 @@ export async function createAppointment(req, res) {
       return res.status(400).json({ message: "scheduledAt không hợp lệ" });
     }
 
-    const doctor = await prisma.doctor.findUnique({
-      where: { id: Number(doctorId) },
-      select: { id: true },
+    if (when.getTime() <= Date.now()) {
+      return res.status(400).json({ message: "Không thể đặt lịch trong quá khứ" });
+    }
+
+    const duration = APPOINTMENT_SLOT_MINUTES;
+
+    if (specialtyId && Number.isNaN(Number(specialtyId))) {
+      return res.status(400).json({ message: "specialtyId không hợp lệ" });
+    }
+
+    if (preferredDoctorId && Number.isNaN(Number(preferredDoctorId))) {
+      return res.status(400).json({ message: "preferredDoctorId không hợp lệ" });
+    }
+
+    const { doctor, assignmentReason } = await chooseDoctorForAppointment({
+      doctorId,
+      specialtyId,
+      preferredDoctorId,
+      scheduledAt: when,
+      durationMinutes: duration,
     });
-    if (!doctor) return res.status(404).json({ message: "Không tìm thấy bác sĩ" });
 
     if (clinicId) {
       const clinic = await prisma.clinic.findUnique({
         where: { id: Number(clinicId) },
         select: { id: true },
       });
-      if (!clinic) return res.status(404).json({ message: "Không tìm thấy phòng khám" });
+      if (!clinic) return res.status(404).json({ message: "Không tìm thấy bệnh viện" });
     }
 
     if (dependentId) {
@@ -314,10 +453,11 @@ export async function createAppointment(req, res) {
     const created = await prisma.appointment.create({
       data: {
         patientProfileId: profile.id,
-        doctorId: Number(doctorId),
-        clinicId: clinicId ? Number(clinicId) : null,
+        doctorId: Number(doctor.id),
+        clinicId: clinicId ? Number(clinicId) : doctor.clinicId ?? null,
         dependentId: dependentId ? Number(dependentId) : null,
         scheduledAt: when,
+        durationMinutes: duration,
         reason: reason ?? null,
         status: "PENDING",
       },
@@ -328,7 +468,15 @@ export async function createAppointment(req, res) {
       },
     });
 
-    return res.status(201).json({ message: "Đặt lịch thành công", data: created });
+    await notifyAppointmentCreated(created.id, "PATIENT");
+
+    return res.status(201).json({
+      message: "Đặt lịch thành công",
+      data: {
+        ...created,
+        assignmentReason,
+      },
+    });
   } catch (err) {
     console.error("patient portal createAppointment error:", err);
     return res.status(err.status || 500).json({ message: err.message || "Lỗi server" });
@@ -375,6 +523,8 @@ export async function cancelAppointment(req, res) {
         cancelReason,
       },
     });
+
+    await notifyAppointmentStatus(updated.id, "CANCELLED_BY_PATIENT", "PATIENT");
 
     return res.json({ message: "Đã hủy lịch hẹn", data: updated });
   } catch (err) {

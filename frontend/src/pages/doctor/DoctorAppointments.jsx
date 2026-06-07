@@ -1,943 +1,778 @@
-// src/pages/doctor/DoctorAppointments.jsx
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiSearch, FiChevronLeft, FiChevronRight, FiList, FiCalendar } from "react-icons/fi";
+import {
+  FiCalendar,
+  FiChevronLeft,
+  FiChevronRight,
+  FiEye,
+  FiFilter,
+  FiMoreHorizontal,
+  FiPlus,
+  FiSearch,
+} from "react-icons/fi";
 import ConfirmDialog from "../../components/doctor/ConfirmDialog";
 import EmptyState from "../../components/doctor/EmptyState";
-import MedicalRecordForm from "../../components/doctor/MedicalRecordForm";
-import MedicalRecordServices from "../../components/doctor/MedicalRecordServices";
 import {
-    getDoctorAppointments,
-    updateAppointmentStatus,
-    createDoctorMedicalRecord,
-    addMedicalRecordService,
+  createFollowUpAppointment,
+  getDoctorAppointments,
+  getDoctorPatients,
+  updateAppointmentStatus,
 } from "../../services/doctorApi";
 
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Button,
-    TextField,
-    Typography,
-} from "@mui/material";
-
-import { Calendar, dateFnsLocalizer } from "react-big-calendar";
-import "react-big-calendar/lib/css/react-big-calendar.css";
-import { format, parse, startOfWeek, getDay } from "date-fns";
-import { format as dfFormat } from "date-fns";
-import vi from "date-fns/locale/vi";
-
-const TAB_ITEMS = [
-    { key: "all", label: "Tất cả" },
-    { key: "pending", label: "Chờ xác nhận" },
-    { key: "upcoming", label: "Sắp tới" },
-    { key: "history", label: "Lịch sử" },
-];
-
-const locales = { vi };
-const localizer = dateFnsLocalizer({
-    format,
-    parse,
-    startOfWeek: () => startOfWeek(new Date(), { weekStartsOn: 1 }),
-    getDay,
-    locales,
-});
-
 function cx(...classes) {
-    return classes.filter(Boolean).join(" ");
+  return classes.filter(Boolean).join(" ");
 }
 
-function formatDateTime(value) {
-    if (!value) return "";
-    try {
-        return new Date(value).toLocaleString("vi-VN");
-    } catch {
-        return String(value);
-    }
+function normalizeAppointment(appointment) {
+  const patientName =
+    appointment?.patient?.user?.fullName ||
+    appointment?.patient?.fullName ||
+    appointment?.patientName ||
+    "-";
+  const patientPhone =
+    appointment?.patient?.user?.phone ||
+    appointment?.patient?.phone ||
+    appointment?.patientPhone ||
+    "Chưa có SĐT";
+
+  return {
+    ...appointment,
+    patientName,
+    patientPhone,
+    patientId: appointment?.patientProfileId ?? appointment?.patient?.id ?? null,
+  };
 }
 
-function statusEventClass(status) {
-    const s = String(status || "").toUpperCase();
-    if (s.includes("CANCELLED")) return "bg-rose-50 border-rose-200 text-rose-800";
-    if (s === "COMPLETED") return "bg-emerald-50 border-emerald-200 text-emerald-800";
-    if (s === "CONFIRMED") return "bg-sky-50 border-sky-200 text-sky-800";
-    if (s === "PENDING") return "bg-amber-50 border-amber-200 text-amber-800";
-    if (s === "NO_SHOW") return "bg-slate-50 border-slate-200 text-slate-800";
-    return "bg-white border-slate-200 text-slate-800";
+function normalizePatients(response) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.items)) return response.items;
+  return [];
 }
 
-function DoctorRBCEvent({ event }) {
-    const appt = event?.resource;
-    return (
-        <div className="min-w-0">
-            <p className="truncate text-[11px] font-semibold">
-                {appt?.patientName || "Bệnh nhân"}
-            </p>
-            {appt?.reason ? (
-                <p className="truncate text-[10px] opacity-80">
-                    {appt.reason}
-                </p>
-            ) : null}
-        </div>
-    );
+function toDatetimeLocalValue(date) {
+  const pad = (value) => String(value).padStart(2, "0");
+  const d = date || new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function RBCToolbar(props) {
-    const { label, onNavigate, onView, view, calView, setCalView } = props;
-
-    return (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setCalView("month");
-                            onView("month");
-                        }}
-                        className={cx(
-                            "rounded-full px-4 py-2 text-xs font-semibold transition",
-                            (calView || view) === "month"
-                                ? "bg-slate-900 text-white"
-                                : "text-slate-600 hover:bg-slate-50"
-                        )}
-                    >
-                        Tháng
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setCalView("week");
-                            onView("week");
-                        }}
-                        className={cx(
-                            "rounded-full px-4 py-2 text-xs font-semibold transition",
-                            (calView || view) === "week"
-                                ? "bg-slate-900 text-white"
-                                : "text-slate-600 hover:bg-slate-50"
-                        )}
-                    >
-                        Tuần
-                    </button>
-                </div>
-
-                <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-1 shadow-sm">
-                    <button
-                        type="button"
-                        onClick={() => onNavigate("PREV")}
-                        className="rounded-full p-2 transition hover:bg-slate-100"
-                        title="Trước"
-                        aria-label="Trước"
-                    >
-                        <FiChevronLeft size={16} />
-                    </button>
-
-                    <span className="px-1 text-xs font-semibold text-slate-800">{label}</span>
-
-                    <button
-                        type="button"
-                        onClick={() => onNavigate("NEXT")}
-                        className="rounded-full p-2 transition hover:bg-slate-100"
-                        title="Sau"
-                        aria-label="Sau"
-                    >
-                        <FiChevronRight size={16} />
-                    </button>
-                </div>
-
-                <button
-                    type="button"
-                    onClick={() => onNavigate("TODAY")}
-                    className="rounded-full bg-pink-500 px-4 py-2 text-xs font-semibold text-white shadow transition hover:bg-pink-600"
-                >
-                    Hôm nay
-                </button>
-            </div>
-        </div>
-    );
+function sameDay(a, b) {
+  return a.toDateString() === b.toDateString();
 }
 
-function StatusBadge({ status }) {
-    const cfg = {
-        PENDING: { label: "Đang chờ", cls: "bg-amber-50 text-amber-700 ring-amber-200" },
-        CONFIRMED: { label: "Đã xác nhận", cls: "bg-blue-50 text-blue-700 ring-blue-200" },
-        COMPLETED: { label: "Hoàn thành", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-        CANCELLED_BY_DOCTOR: { label: "Đã hủy (BS)", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
-        CANCELLED_BY_PATIENT: { label: "Đã hủy (BN)", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
-        NO_SHOW: { label: "Không đến", cls: "bg-slate-50 text-slate-700 ring-slate-200" },
-    };
-
-    const s = cfg[String(status || "").toUpperCase()] || {
-        label: status || "—",
-        cls: "bg-slate-50 text-slate-700 ring-slate-200",
-    };
-
-    return (
-        <span className={cx("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1", s.cls)}>
-            {s.label}
-        </span>
-    );
+function formatDate(date) {
+  return date.toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
-function normalizeAppointment(a) {
-    const patientName = a?.patient?.user?.fullName || a?.patientName || "-";
-    const patientId = a?.patientProfileId ?? a?.patient?.id ?? null;
-
-    return {
-        ...a,
-        patientName,
-        patientId,
-    };
+function toDateInputValue(date) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function canConfirm(appt) {
-    return String(appt?.status || "").toUpperCase() === "PENDING";
+function fromDateInputValue(value) {
+  const [year, month, day] = String(value).split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day);
 }
 
-function canCancel(appt) {
-    const st = String(appt?.status || "").toUpperCase();
-    return ["PENDING", "CONFIRMED"].includes(st);
+function formatMonth(date) {
+  return date.toLocaleDateString("vi-VN", {
+    month: "long",
+    year: "numeric",
+  });
 }
 
-function isHistory(appt) {
-    const st = String(appt?.status || "").toUpperCase();
-    return ["COMPLETED", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_PATIENT", "NO_SHOW"].includes(st);
+function formatTime(value) {
+  if (!value) return "--:--";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "--:--";
+  return date.toLocaleTimeString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function AppointmentDetailModal({
-    open,
-    appt,
-    onClose,
-    onConfirm,
-    onCancel,
-    onCreateRecord,
-    onViewPatient,
-    onViewDetail,
-}) {
-    if (!open || !appt) return null;
+function canConfirm(appointment) {
+  return String(appointment?.status || "").toUpperCase() === "PENDING";
+}
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+function canCancel(appointment) {
+  const status = String(appointment?.status || "").toUpperCase();
+  return ["PENDING", "CONFIRMED", "CHECKED_IN", "CHECKED-IN"].includes(status);
+}
 
-            <div className="relative w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <p className="truncate text-lg font-semibold text-slate-900">
-                            Lịch hẹn #{appt.id}
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <StatusBadge status={appt.status} />
-                            <span className="text-xs text-slate-500">
-                                • {formatDateTime(appt.scheduledAt)}
-                            </span>
-                        </div>
-                    </div>
+function statusMeta(status) {
+  const value = String(status || "").toUpperCase();
 
-                    <button
-                        onClick={onClose}
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                        Đóng
-                    </button>
-                </div>
+  if (value === "PENDING") {
+    return { label: "Sắp tới", cls: "bg-blue-50 text-blue-600" };
+  }
+  if (value === "CONFIRMED" || value === "CHECKED_IN" || value === "CHECKED-IN") {
+    return { label: "Đang khám", cls: "bg-orange-50 text-orange-600" };
+  }
+  if (value === "COMPLETED") {
+    return { label: "Hoàn thành", cls: "bg-emerald-50 text-emerald-600" };
+  }
+  if (value.includes("CANCELLED") || value === "NO_SHOW") {
+    return { label: "Đã hủy", cls: "bg-rose-50 text-rose-600" };
+  }
 
-                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-                        <p className="text-xs font-semibold text-slate-700">Bệnh nhân</p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900">{appt.patientName || "-"}</p>
-                        <p className="mt-1 text-xs text-slate-600">
-                            ID: <span className="font-semibold">{appt.patientId ?? appt.patientProfileId ?? "-"}</span>
-                        </p>
-                    </div>
+  return { label: status || "-", cls: "bg-slate-50 text-slate-600" };
+}
 
-                    <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-                        <p className="text-xs font-semibold text-slate-700">Thông tin khám</p>
-                        <p className="mt-1 text-sm text-slate-700">
-                            <span className="text-slate-500">Lý do:</span>{" "}
-                            <span className="font-semibold text-slate-900">{appt.reason || "—"}</span>
-                        </p>
-                        {appt.cancelReason ? (
-                            <p className="mt-1 text-sm text-rose-700">
-                                <span className="text-rose-600">Lý do hủy:</span>{" "}
-                                <span className="font-semibold">{appt.cancelReason}</span>
-                            </p>
-                        ) : null}
-                    </div>
-                </div>
+function monthDays(date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const lastDate = new Date(year, month + 1, 0).getDate();
+  const leading = (firstDay.getDay() + 6) % 7;
 
-                <div className="mt-4 flex flex-wrap justify-end gap-2">
-                    <button
-                        onClick={() => onViewDetail(appt)}
-                        className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                        Xem chi tiết
-                    </button>
+  return [
+    ...Array.from({ length: leading }, () => null),
+    ...Array.from({ length: lastDate }, (_, index) => new Date(year, month, index + 1)),
+  ];
+}
 
-                    <button
-                        onClick={() => onViewPatient(appt)}
-                        disabled={!appt.patientId && !appt.patientProfileId}
-                        className={cx(
-                            "rounded-xl border px-4 py-2 text-sm font-semibold transition",
-                            appt.patientId || appt.patientProfileId
-                                ? "border-slate-200 text-slate-700 hover:bg-slate-50"
-                                : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
-                        )}
-                    >
-                        Xem bệnh nhân
-                    </button>
-
-                    {!isHistory(appt) ? (
-                        <button
-                            onClick={() => onCreateRecord(appt)}
-                            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-                        >
-                            Tạo bệnh án
-                        </button>
-                    ) : null}
-
-                    {canConfirm(appt) ? (
-                        <button
-                            onClick={() => onConfirm(appt)}
-                            className="rounded-xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
-                        >
-                            Xác nhận
-                        </button>
-                    ) : null}
-
-                    {canCancel(appt) ? (
-                        <button
-                            onClick={() => onCancel(appt)}
-                            className="rounded-xl border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                            Hủy lịch
-                        </button>
-                    ) : null}
-                </div>
-            </div>
-        </div>
-    );
+function Avatar({ name }) {
+  return (
+    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-100 to-blue-50 text-sm font-bold text-blue-600">
+      {String(name || "?").slice(0, 1).toUpperCase()}
+      <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
+    </div>
+  );
 }
 
 export default function DoctorAppointments() {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
+  const dateInputRef = useRef(null);
 
-    const [loading, setLoading] = useState(true);
-    const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [appointments, setAppointments] = useState([]);
+  const [keyword, setKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [currentPage, setCurrentPage] = useState(1);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [patientsLoading, setPatientsLoading] = useState(false);
+  const [patients, setPatients] = useState([]);
+  const [createForm, setCreateForm] = useState({
+    patientProfileId: "",
+    scheduledAt: toDatetimeLocalValue(new Date()),
+    reason: "",
+    clinicId: "",
+  });
 
-    const [activeTab, setActiveTab] = useState("all");
-    const [q, setQ] = useState("");
+  const fetchData = useCallback(async (search = "") => {
+    try {
+      setLoading(true);
+      const response = await getDoctorAppointments({
+        page: 1,
+        limit: 200,
+        keyword: search,
+      });
 
-    const [viewMode, setViewMode] = useState("list"); // "list" | "calendar"
+      const itemsRaw = Array.isArray(response) ? response : response.items || response.data || [];
+      setAppointments(itemsRaw.map(normalizeAppointment));
+    } catch (error) {
+      console.error("getDoctorAppointments error:", error);
+      setAppointments([]);
+      alert("Không tải được danh sách lịch hẹn");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-    const [detailOpen, setDetailOpen] = useState(false);
-    const [selectedAppt, setSelectedAppt] = useState(null);
+  useEffect(() => {
+    fetchData("");
+  }, [fetchData]);
 
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [cancelOpen, setCancelOpen] = useState(false);
-    const [cancelReason, setCancelReason] = useState("");
-    const [draftServices, setDraftServices] = useState([]);
+  const openCreateModal = async () => {
+    setCreateOpen(true);
+    setCreateForm((form) => ({
+      ...form,
+      scheduledAt: toDatetimeLocalValue(new Date()),
+    }));
 
-    // ===== calendar state
-    const [calView, setCalView] = useState("month"); // "month" | "week"
-    const [calDate, setCalDate] = useState(new Date());
+    if (patients.length > 0) return;
 
-    // ===== medical record dialog state (NEW)
-    const [recordOpen, setRecordOpen] = useState(false);
-    const [recordSubmitting, setRecordSubmitting] = useState(false);
-    const [createdRecordId, setCreatedRecordId] = useState(null);
+    try {
+      setPatientsLoading(true);
+      const response = await getDoctorPatients({ page: 1, limit: 200 });
+      const list = normalizePatients(response);
+      setPatients(list);
+      if (list.length) {
+        setCreateForm((form) => ({
+          ...form,
+          patientProfileId: String(list[0].id),
+        }));
+      }
+    } catch (error) {
+      console.error("getDoctorPatients error:", error);
+      setPatients([]);
+      alert("Không tải được danh sách bệnh nhân");
+    } finally {
+      setPatientsLoading(false);
+    }
+  };
 
-    const fetchData = useCallback(async (keyword = "") => {
-        try {
-            setLoading(true);
+  const filtered = useMemo(() => {
+    const term = keyword.trim().toLowerCase();
 
-            const res = await getDoctorAppointments({
-                page: 1,
-                limit: 200,
-                keyword: keyword,
-            });
+    return appointments
+      .filter((appointment) => {
+        const status = String(appointment.status || "").toUpperCase();
+        if (statusFilter === "pending" && status !== "PENDING") return false;
+        if (statusFilter === "upcoming" && !["PENDING", "CONFIRMED", "CHECKED_IN", "CHECKED-IN"].includes(status)) return false;
+        if (statusFilter === "completed" && status !== "COMPLETED") return false;
+        if (statusFilter === "cancelled" && !status.includes("CANCELLED") && status !== "NO_SHOW") return false;
+        return true;
+      })
+      .filter((appointment) => {
+        if (!term) return true;
+        return (
+          String(appointment.patientName || "").toLowerCase().includes(term) ||
+          String(appointment.patientPhone || "").toLowerCase().includes(term) ||
+          String(appointment.reason || "").toLowerCase().includes(term)
+        );
+      });
+  }, [appointments, keyword, statusFilter]);
 
-            const itemsRaw = Array.isArray(res) ? res : (res.items || res.data || []);
-            const items = itemsRaw.map(normalizeAppointment);
+  const dayAppointments = useMemo(() => {
+    return filtered
+      .filter((appointment) => {
+        if (!appointment.scheduledAt) return false;
+        const scheduled = new Date(appointment.scheduledAt);
+        if (Number.isNaN(scheduled.getTime())) return false;
+        return sameDay(scheduled, selectedDate);
+      })
+      .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+  }, [filtered, selectedDate]);
 
-            setRows(items);
-        } catch (err) {
-            console.error("getDoctorAppointments error:", err);
-            setRows([]);
-            alert("Không tải được danh sách lịch hẹn");
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        fetchData("");
-    }, [fetchData]);
-
-    const filtered = useMemo(() => {
-        let list = rows;
-
-        if (activeTab === "pending") {
-            list = list.filter((x) => String(x.status).toUpperCase() === "PENDING");
-        }
-
-        if (activeTab === "upcoming") {
-            list = list.filter((x) =>
-                ["CONFIRMED", "PENDING"].includes(String(x.status).toUpperCase())
-            );
-        }
-
-        if (activeTab === "history") {
-            list = list.filter((x) =>
-                ["COMPLETED", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_PATIENT", "NO_SHOW"].includes(
-                    String(x.status).toUpperCase()
-                )
-            );
-        }
-
-        const keyword = q.trim().toLowerCase();
-        if (!keyword) return list;
-
-        return list.filter((x) => {
-            const name = String(x.patientName || "").toLowerCase();
-            const reason = String(x.reason || "").toLowerCase();
-            return name.includes(keyword) || reason.includes(keyword);
-        });
-    }, [rows, activeTab, q]);
-
-    const events = useMemo(() => {
-        return (filtered || [])
-            .filter((a) => a?.scheduledAt)
-            .map((a) => {
-                const start = new Date(a.scheduledAt);
-                const duration = Number(a.durationMinutes || 30);
-                const end = new Date(start.getTime() + duration * 60 * 1000);
-
-                return {
-                    id: a.id,
-                    title: `${a.patientName || "Bệnh nhân"} • ${String(a.status || "").toUpperCase()}`,
-                    start,
-                    end,
-                    resource: a,
-                };
-            });
-    }, [filtered]);
-
-    const messages = useMemo(
-        () => ({
-            today: "Hôm nay",
-            previous: "Trước",
-            next: "Sau",
-            month: "Tháng",
-            week: "Tuần",
-            day: "Ngày",
-            agenda: "Danh sách",
-            date: "Ngày",
-            time: "Giờ",
-            event: "Lịch",
-            noEventsInRange: "Không có lịch hẹn trong khoảng này",
-            showMore: (total) => `+${total} thêm`,
-        }),
-        []
-    );
-
-    const openDetail = (appt) => {
-        setSelectedAppt(appt);
-        setDetailOpen(true);
+  const statusCounts = useMemo(() => {
+    const counts = {
+      all: appointments.length,
+      upcoming: 0,
+      pending: 0,
+      completed: 0,
+      cancelled: 0,
     };
 
-    const closeDetail = () => {
-        setDetailOpen(false);
-        setSelectedAppt(null);
-    };
+    appointments.forEach((appointment) => {
+      const status = String(appointment.status || "").toUpperCase();
+      if (["PENDING", "CONFIRMED", "CHECKED_IN", "CHECKED-IN"].includes(status)) counts.upcoming += 1;
+      if (status === "PENDING") counts.pending += 1;
+      if (status === "COMPLETED") counts.completed += 1;
+      if (status.includes("CANCELLED") || status === "NO_SHOW") counts.cancelled += 1;
+    });
 
-    const onConfirm = (appt) => {
-        setSelectedAppt(appt);
-        setConfirmOpen(true);
-    };
+    return counts;
+  }, [appointments]);
 
-    const onCancel = (appt) => {
-        setSelectedAppt(appt);
-        setCancelReason("");
-        setCancelOpen(true);
-    };
+  const appointmentDateKeys = useMemo(() => {
+    const keys = new Set();
 
-    const doConfirm = async () => {
-        if (!selectedAppt) return;
+    appointments.forEach((appointment) => {
+      if (!appointment.scheduledAt) return;
+      const scheduled = new Date(appointment.scheduledAt);
+      if (!Number.isNaN(scheduled.getTime())) {
+        keys.add(toDateInputValue(scheduled));
+      }
+    });
 
-        try {
-            setConfirmOpen(false);
-            await updateAppointmentStatus(selectedAppt.id, { status: "CONFIRMED" });
-            await fetchData(q.trim());
-        } catch (err) {
-            console.error("confirm error:", err);
-            alert("Xác nhận thất bại");
-        }
-    };
+    return keys;
+  }, [appointments]);
 
-    const doCancel = async () => {
-        if (!selectedAppt) return;
+  const days = useMemo(() => monthDays(selectedDate), [selectedDate]);
+  const pageSize = 6;
+  const totalPages = Math.max(1, Math.ceil(dayAppointments.length / pageSize));
+  const pageRows = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return dayAppointments.slice(start, start + pageSize);
+  }, [currentPage, dayAppointments]);
 
-        try {
-            const reason = cancelReason.trim();
-            setCancelOpen(false);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [keyword, statusFilter, selectedDate]);
 
-            await updateAppointmentStatus(selectedAppt.id, {
-                status: "CANCELLED_BY_DOCTOR",
-                cancelReason: reason || null,
-            });
+  const moveMonth = (delta) => {
+    setSelectedDate((date) => new Date(date.getFullYear(), date.getMonth() + delta, 1));
+  };
 
-            await fetchData(q.trim());
+  const doConfirm = async () => {
+    if (!selectedAppointment) return;
 
-            if (detailOpen) closeDetail();
-        } catch (err) {
-            console.error("cancel error:", err);
-            alert("Hủy thất bại");
-        }
-    };
+    try {
+      setConfirmOpen(false);
+      await updateAppointmentStatus(selectedAppointment.id, { status: "CONFIRMED" });
+      await fetchData(keyword.trim());
+    } catch (error) {
+      console.error("confirm appointment error:", error);
+      alert("Xác nhận lịch hẹn thất bại");
+    }
+  };
 
-    const onCreateRecord = (appt) => {
-        setSelectedAppt(appt);
-        setCreatedRecordId(null);
-        setDraftServices([]);
-        setRecordOpen(true);
-    };
+  const doCancel = async () => {
+    if (!selectedAppointment) return;
 
-    const closeRecord = () => {
-        if (recordSubmitting) return;
-        setRecordOpen(false);
-        setCreatedRecordId(null);
-    };
+    try {
+      setCancelOpen(false);
+      await updateAppointmentStatus(selectedAppointment.id, {
+        status: "CANCELLED_BY_DOCTOR",
+      });
+      await fetchData(keyword.trim());
+    } catch (error) {
+      console.error("cancel appointment error:", error);
+      alert("Hủy lịch hẹn thất bại");
+    }
+  };
 
-    const doCreateRecord = async (payloadFromForm) => {
-        if (!selectedAppt) return;
+  const doCreateAppointment = async () => {
+    if (!createForm.patientProfileId || !createForm.scheduledAt) {
+      alert("Vui lòng chọn bệnh nhân và thời gian hẹn");
+      return;
+    }
 
-        try {
-            setRecordSubmitting(true);
+    try {
+      setCreating(true);
+      const scheduledAt = new Date(createForm.scheduledAt);
+      if (Number.isNaN(scheduledAt.getTime())) {
+        alert("Thời gian hẹn không hợp lệ");
+        return;
+      }
 
-            const patientProfileId =
-                selectedAppt.patientId ??
-                selectedAppt.patientProfileId ??
-                payloadFromForm?.patientProfileId ??
-                null;
-            const apptId = Number(selectedAppt.id);
-            const payload = {
-            ...payloadFromForm,
-            patientProfileId: patientProfileId ? Number(patientProfileId) : undefined,
-            };
-            // const created = await createDoctorMedicalRecord(apptId, payload);
-            const record = await createDoctorMedicalRecord(apptId, payload);
-            const recordId = record?.id;
+      const payload = {
+        patientProfileId: Number(createForm.patientProfileId),
+        scheduledAt: scheduledAt.toISOString(),
+        reason: createForm.reason.trim() || "Tái khám",
+      };
 
-            if (!recordId) {
-                alert("Tạo bệnh án thành công nhưng không nhận được recordId để hiển thị dịch vụ.");
-                setRecordOpen(false);
-                await fetchData(q.trim());
-                return;
-            }
-            const services = Array.isArray(draftServices) ? draftServices : [];
-            if (services.length > 0) {
-                await Promise.all(
-                    services.map((s) =>
-                        addMedicalRecordService(Number(recordId), {
-                            serviceId: Number(s.serviceId),
-                            quantity: Number(s.quantity || 1),
-                        })
-                    )
-                );
-            }
+      if (createForm.clinicId.trim()) {
+        payload.clinicId = Number(createForm.clinicId);
+      }
 
-            setCreatedRecordId(Number(recordId));
-            setDraftServices([]);
-            await fetchData(q.trim());
-            closeRecord();
-            // setDraftServices([]);
-            // setCreatedRecordId(null);
-        } catch (err) {
-            console.error("create record error:", err);
-            alert("Lưu bệnh án thất bại");
-        } finally {
-            setRecordSubmitting(false);
-        }
-    };
+      await createFollowUpAppointment(payload);
+      setCreateOpen(false);
+      setSelectedDate(scheduledAt);
+      await fetchData(keyword.trim());
+    } catch (error) {
+      console.error("create appointment error:", error);
+      alert(error?.response?.data?.message || "Tạo lịch hẹn thất bại");
+    } finally {
+      setCreating(false);
+    }
+  };
 
-    const onViewPatient = (appt) => {
-        const id = appt?.patientId ?? appt?.patientProfileId ?? appt?.patient?.id ?? null;
-        if (!id) return;
-        navigate(`/doctor/patients/${id}`);
-    };
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-8">
+        <h1 className="text-3xl font-extrabold text-slate-900">Lịch hẹn</h1>
+        <p className="mt-2 text-sm text-slate-500">Quản lý và theo dõi lịch hẹn của bệnh nhân.</p>
+      </div>
 
-    const onViewDetail = (appt) => {
-        navigate(`/doctor/appointments/${appt.id}`);
-    };
+      <div className="mb-7 grid gap-4 xl:grid-cols-[minmax(320px,1fr)_220px_270px_180px]">
+        <div className="relative">
+          <FiSearch className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400" size={22} />
+          <input
+            type="text"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") fetchData(event.currentTarget.value.trim());
+            }}
+            className="h-14 w-full rounded-2xl border border-slate-200 bg-white pl-14 pr-4 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+            placeholder="Tìm lịch hẹn, bệnh nhân, số điện thoại..."
+          />
+        </div>
 
-    return (
-        <div className="max-w-6xl mx-auto space-y-4">
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200">
-                <div className="px-6 pt-4 border-b border-slate-200">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                        <div className="flex gap-8 text-sm font-medium overflow-x-auto">
-                            {TAB_ITEMS.map((t) => (
-                                <button
-                                    key={t.key}
-                                    onClick={() => setActiveTab(t.key)}
-                                    className={cx(
-                                        "pb-3 border-b-2 transition-colors whitespace-nowrap",
-                                        activeTab === t.key
-                                            ? "border-sky-500 text-sky-600"
-                                            : "border-transparent text-slate-500 hover:text-slate-800"
-                                    )}
-                                >
-                                    {t.label}
-                                </button>
-                            ))}
-                        </div>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof dateInputRef.current?.showPicker === "function") {
+                dateInputRef.current.showPicker();
+              } else {
+                dateInputRef.current?.click();
+              }
+            }}
+            className="flex h-14 w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100"
+          >
+            <span className="inline-flex items-center gap-3">
+              <FiCalendar size={19} />
+              {formatDate(selectedDate)}
+            </span>
+            <FiChevronRight className="rotate-90 text-slate-400" size={17} />
+          </button>
+          <input
+            ref={dateInputRef}
+            type="date"
+            value={toDateInputValue(selectedDate)}
+            onChange={(event) => {
+              const date = fromDateInputValue(event.target.value);
+              if (date) setSelectedDate(date);
+            }}
+            className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
+            tabIndex={-1}
+            aria-label="Chọn ngày lịch hẹn"
+          />
+        </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                            <div className="flex rounded-3xl border border-slate-200 bg-white p-1 shadow-sm">
-                                <button
-                                    onClick={() => setViewMode("list")}
-                                    className={cx(
-                                        "flex items-center gap-2 rounded-3xl px-4 py-2 text-sm font-semibold transition",
-                                        viewMode === "list"
-                                            ? "bg-slate-900 text-white"
-                                            : "text-slate-600 hover:bg-slate-50"
-                                    )}
-                                >
-                                    <FiList />
-                                    Danh sách
-                                </button>
+        <div className="relative">
+          <FiFilter className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            className="h-14 w-full appearance-none rounded-2xl border border-slate-200 bg-white pl-12 pr-10 text-sm font-semibold text-slate-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+          >
+            <option value="all">Tất cả trạng thái</option>
+            <option value="pending">Chờ xác nhận</option>
+            <option value="upcoming">Sắp tới</option>
+            <option value="completed">Hoàn thành</option>
+            <option value="cancelled">Đã hủy</option>
+          </select>
+          <FiChevronRight className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 rotate-90 text-slate-400" size={17} />
+        </div>
 
-                                <button
-                                    onClick={() => setViewMode("calendar")}
-                                    className={cx(
-                                        "flex items-center gap-2 rounded-3xl px-4 py-2 text-sm font-semibold transition",
-                                        viewMode === "calendar"
-                                            ? "bg-slate-900 text-white"
-                                            : "text-slate-600 hover:bg-slate-50"
-                                    )}
-                                >
-                                    <FiCalendar />
-                                    Lịch
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 text-sm font-bold text-white shadow-[0_14px_28px_rgba(37,99,235,0.28)] transition hover:bg-blue-700"
+        >
+          <FiPlus size={18} />
+          Tạo lịch hẹn
+        </button>
+      </div>
 
-                <div className="px-6 pt-4">
-                    <div className="flex flex-col md:flex-row md:items-center gap-3 mb-4">
-                        <div className="relative flex-1">
-                            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="text"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") fetchData(e.currentTarget.value.trim());
-                                }}
-                                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-500"
-                                placeholder="Tìm theo tên bệnh nhân / lý do..."
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="px-6 pb-5">
-                    <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                        {loading ? (
-                            <div className="py-10 text-center text-slate-400 text-sm">
-                                Đang tải dữ liệu...
-                            </div>
-                        ) : filtered.length === 0 ? (
-                            <div className="p-6">
-                                <EmptyState
-                                    title="Không có dữ liệu"
-                                    desc="Thử đổi tab hoặc từ khóa tìm kiếm."
-                                />
-                            </div>
-                        ) : viewMode === "calendar" ? (
-                            <div className="p-4">
-                                <div className="h-[720px]">
-                                    <Calendar
-                                        localizer={localizer}
-                                        events={events}
-                                        startAccessor="start"
-                                        endAccessor="end"
-                                        messages={messages}
-                                        views={["month", "week"]}
-                                        view={calView}
-                                        date={calDate}
-                                        onView={(view) => setCalView(view)}
-                                        onNavigate={(date) => setCalDate(date)}
-                                        defaultView="month"
-                                        popup={false}
-                                        selectable={false}
-                                        components={{
-                                            toolbar: (props) => (
-                                                <RBCToolbar
-                                                    {...props}
-                                                    calView={calView}
-                                                    setCalView={setCalView}
-                                                />
-                                            ),
-                                            event: DoctorRBCEvent,
-                                        }}
-                                        onSelectEvent={(event) => {
-                                            const appt = event?.resource;
-                                            if (appt) openDetail(appt);
-                                        }}
-                                        eventPropGetter={(event) => {
-                                            const appt = event?.resource;
-                                            const cls = statusEventClass(appt?.status);
-
-                                            return {
-                                                className: cx(
-                                                    "rounded-2xl border shadow-[0_8px_20px_rgba(15,23,42,0.10)] px-2 py-1",
-                                                    cls
-                                                ),
-                                                style: { cursor: "pointer", pointerEvents: "auto" },
-                                            };
-                                        }}
-                                        style={{ height: 720 }}
-                                    />
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-slate-200">
-                                {filtered.map((a) => (
-                                    <div
-                                        key={a.id}
-                                        role="button"
-                                        tabIndex={0}
-                                        onClick={() => openDetail(a)}
-                                        onKeyDown={(e) => e.key === "Enter" && openDetail(a)}
-                                        className="p-4 hover:bg-slate-50 cursor-pointer transition"
-                                    >
-                                        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                                            <div className="min-w-0">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <p className="truncate text-base font-semibold text-slate-800">
-                                                        {a.patientName || "-"}
-                                                    </p>
-                                                    <StatusBadge status={a.status} />
-                                                </div>
-
-                                                <div className="mt-2 space-y-1">
-                                                    <p className="text-sm text-slate-600">
-                                                        <span className="text-slate-500">Thời gian:</span>{" "}
-                                                        <span className="font-medium text-slate-800">
-                                                            {formatDateTime(a.scheduledAt)}
-                                                        </span>
-                                                    </p>
-
-                                                    {a.reason ? (
-                                                        <p className="text-xs text-slate-500">
-                                                            Lý do: <span className="font-medium">{a.reason}</span>
-                                                        </p>
-                                                    ) : (
-                                                        <p className="text-xs text-slate-500">
-                                                            Mã lịch hẹn: <span className="font-medium">{a.id}</span>
-                                                        </p>
-                                                    )}
-
-                                                    {a.cancelReason ? (
-                                                        <p className="text-xs text-rose-700">
-                                                            Lý do hủy: <span className="font-medium">{a.cancelReason}</span>
-                                                        </p>
-                                                    ) : null}
-                                                </div>
-                                            </div>
-
-                                            <div className="flex shrink-0 items-center gap-2 md:justify-end">
-                                                {canConfirm(a) ? (
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            onConfirm(a);
-                                                        }}
-                                                        className="rounded-xl border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
-                                                    >
-                                                        Xác nhận
-                                                    </button>
-                                                ) : null}
-
-                                                {canCancel(a) ? (
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            onCancel(a);
-                                                        }}
-                                                        className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                                                    >
-                                                        Hủy
-                                                    </button>
-                                                ) : null}
-
-                                                {!isHistory(a) ? (
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            onCreateRecord(a);
-                                                        }}
-                                                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-                                                    >
-                                                        Tạo bệnh án
-                                                    </button>
-                                                ) : null}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    <p className="mt-2 text-xs text-slate-500 text-right">
-                        Tổng: {filtered.length} lịch hẹn
-                    </p>
-                </div>
+      <div className="grid gap-7 xl:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => moveMonth(-1)}
+                className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-50 hover:text-blue-600"
+              >
+                <FiChevronLeft size={20} />
+              </button>
+              <p className="text-base font-bold text-slate-800 capitalize">{formatMonth(selectedDate)}</p>
+              <button
+                type="button"
+                onClick={() => moveMonth(1)}
+                className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-50 hover:text-blue-600"
+              >
+                <FiChevronRight size={20} />
+              </button>
             </div>
 
-            <AppointmentDetailModal
-                open={detailOpen}
-                appt={selectedAppt}
-                onClose={closeDetail}
-                onConfirm={onConfirm}
-                onCancel={onCancel}
-                onCreateRecord={onCreateRecord}
-                onViewPatient={onViewPatient}
-                onViewDetail={onViewDetail}
-            />
+            <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-500">
+              {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
 
-            <ConfirmDialog
-                open={confirmOpen}
-                title="Xác nhận lịch hẹn"
-                description={`Xác nhận lịch hẹn #${selectedAppt?.id || ""} với bệnh nhân "${
-                    selectedAppt?.patientName || selectedAppt?.patient?.user?.fullName || ""
-                }"?`}
-                confirmText="Xác nhận"
-                confirmColor="success"
-                onClose={() => setConfirmOpen(false)}
-                onConfirm={doConfirm}
-            />
+            <div className="mt-3 grid grid-cols-7 gap-2 text-center text-sm font-semibold text-slate-600">
+              {days.map((day, index) => {
+                const active = day && sameDay(day, selectedDate);
+                const hasAppointments = day && appointmentDateKeys.has(toDateInputValue(day));
+                return day ? (
+                  <button
+                    key={day.toISOString()}
+                    type="button"
+                    onClick={() => setSelectedDate(day)}
+                    className={cx(
+                      "relative flex h-9 items-center justify-center rounded-full pb-1 transition",
+                      active
+                        ? "bg-blue-600 text-white shadow-[0_10px_18px_rgba(37,99,235,0.26)]"
+                        : "hover:bg-blue-50 hover:text-blue-600"
+                    )}
+                  >
+                    {day.getDate()}
+                    {hasAppointments && (
+                      <span
+                        className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-emerald-500"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                ) : (
+                  <span key={`empty-${index}`} />
+                );
+              })}
+            </div>
+          </div>
 
-            <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle fontWeight={900}>Hủy lịch hẹn</DialogTitle>
-                <DialogContent>
-                    <Typography variant="body2" color="text.secondary">
-                        Nhập lý do hủy (tuỳ chọn).
-                    </Typography>
-                    <TextField
-                        value={cancelReason}
-                        onChange={(e) => setCancelReason(e.target.value)}
-                        placeholder="Ví dụ: Bận lịch đột xuất..."
-                        fullWidth
-                        multiline
-                        minRows={3}
-                        sx={{ mt: 1.5 }}
-                    />
-                </DialogContent>
-                <DialogActions sx={{ p: 2 }}>
-                    <Button variant="outlined" onClick={() => setCancelOpen(false)}>
-                        Đóng
-                    </Button>
-                    <Button variant="contained" color="error" onClick={doCancel}>
-                        Hủy lịch
-                    </Button>
-                </DialogActions>
-            </Dialog>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-slate-900">Bộ lọc</h2>
+            <p className="mt-5 text-sm font-semibold text-slate-500">Trạng thái</p>
+            <div className="mt-3 space-y-2">
+              {[
+                { key: "all", label: "Tất cả", count: statusCounts.all, cls: "bg-blue-50 text-blue-600" },
+                { key: "pending", label: "Chờ xác nhận", count: statusCounts.pending, cls: "bg-blue-50 text-blue-600" },
+                { key: "upcoming", label: "Sắp tới", count: statusCounts.upcoming, cls: "bg-orange-50 text-orange-600" },
+                { key: "completed", label: "Hoàn thành", count: statusCounts.completed, cls: "bg-emerald-50 text-emerald-600" },
+                { key: "cancelled", label: "Đã hủy", count: statusCounts.cancelled, cls: "bg-rose-50 text-rose-600" },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setStatusFilter(item.key)}
+                  className={cx(
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition",
+                    statusFilter === item.key ? item.cls : "text-slate-500 hover:bg-slate-50"
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span>{item.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
 
-            <Dialog
-                open={recordOpen}
-                onClose={closeRecord}
-                maxWidth="md"
-                fullWidth
-            >
-                <DialogTitle fontWeight={700}>
-                    Tạo bệnh án
-                </DialogTitle>
-
-                <DialogContent sx={{ pt: 1 }}>
-                    <Typography variant="body2" color="text.secondary">
-                        Bệnh nhân:{" "}
-                        <b>{selectedAppt?.patientName || selectedAppt?.patient?.user?.fullName || "-"}</b>
-                    </Typography>
-
-                    <div className="mt-4 grid gap-4">
-                        {/* 1) Form bệnh án */}
-                        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                            <div className="text-sm font-extrabold text-slate-900">
-                                Thông tin bệnh án
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {loading ? (
+            <div className="py-16 text-center text-sm text-slate-400">Đang tải dữ liệu...</div>
+          ) : dayAppointments.length === 0 ? (
+            <div className="p-8">
+              <EmptyState title="Không có lịch hẹn" desc="Thử chọn ngày khác hoặc thay đổi trạng thái lọc." />
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50/70 text-left text-slate-500">
+                    <tr className="[&>th]:px-6 [&>th]:py-4 [&>th]:font-bold">
+                      <th className="w-[12%]">Giờ hẹn</th>
+                      <th className="w-[30%]">Bệnh nhân</th>
+                      <th className="w-[25%]">Lý do khám</th>
+                      <th className="w-[17%]">Trạng thái</th>
+                      <th className="w-[16%] text-center">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {pageRows.map((appointment) => {
+                      const meta = statusMeta(appointment.status);
+                      return (
+                        <tr key={appointment.id} className="transition hover:bg-slate-50/70">
+                          <td className="px-6 py-5 text-base font-bold text-slate-700">
+                            {formatTime(appointment.scheduledAt)}
+                          </td>
+                          <td className="px-6 py-5">
+                            <div className="flex items-center gap-4">
+                              <Avatar name={appointment.patientName} />
+                              <div>
+                                <p className="font-bold text-slate-800">{appointment.patientName}</p>
+                                <p className="mt-1 text-sm text-slate-400">{appointment.patientPhone}</p>
+                              </div>
                             </div>
-                            <div className="mt-1 text-sm text-slate-500">
-                                Nhập chẩn đoán và hướng điều trị.
+                          </td>
+                          <td className="px-6 py-5 font-semibold text-slate-600">
+                            {appointment.reason || "Chưa có lý do"}
+                          </td>
+                          <td className="px-6 py-5">
+                            <span className={cx("inline-flex rounded-xl px-3 py-2 text-xs font-bold", meta.cls)}>
+                              {meta.label}
+                            </span>
+                          </td>
+                          <td className="px-6 py-5">
+                            <div className="flex items-center justify-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/doctor/appointments/${appointment.id}`)}
+                                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                                title="Xem chi tiết"
+                              >
+                                <FiEye size={18} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedAppointment(appointment);
+                                  if (canConfirm(appointment)) setConfirmOpen(true);
+                                  else if (canCancel(appointment)) setCancelOpen(true);
+                                  else navigate(`/doctor/appointments/${appointment.id}`);
+                                }}
+                                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                                title="Thao tác"
+                              >
+                                <FiMoreHorizontal size={19} />
+                              </button>
                             </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
-                            <div className="mt-4">
-                                <MedicalRecordForm
-                                    submitting={recordSubmitting}
-                                    onSubmit={doCreateRecord}
-                                    hidePatientField
-                                    patientProfileId={selectedAppt?.patientId ?? selectedAppt?.patientProfileId ?? ""}
-                                />
-                            </div>
-                        </div>
-
-                        {/* 2) Chọn dịch vụ */}
-                        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                            <div className="flex items-start justify-between gap-3">
-                                <div>
-                                    <div className="text-sm font-extrabold text-slate-900">
-                                        Dịch vụ
-                                    </div>
-                                    <div className="mt-1 text-sm text-slate-500">
-                                        Chọn các dịch vụ áp dụng cho bệnh án này.
-                                    </div>
-                                </div>
-
-                                {/* {createdRecordId ? (
-                                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                                        Đã tạo bệnh án
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
-                                        Cần lưu bệnh án
-                                    </span>
-                                )} */}
-                            </div>
-
-                            <div className="mt-4">
-                                <MedicalRecordServices
-                                    medicalRecordId={createdRecordId}
-                                    draftItems={draftServices}
-                                    onDraftChange={setDraftServices}
-                                    />
-
-                                    {!createdRecordId ? (
-                                    <div className="mt-2 text-xs text-slate-500">
-                                        Khi bấm <b>Lưu bệnh án</b>, hệ thống sẽ lưu bệnh án và các dịch vụ đã chọn cùng lúc.
-                                    </div>
-                                    ) : null}
-                            </div>
-                        </div>
-                    </div>
-                </DialogContent>
-
-                <DialogActions sx={{ p: 2 }}>
-                    <Button
-                        variant="outlined"
-                        onClick={closeRecord}
-                        disabled={recordSubmitting}
+              <div className="flex flex-col gap-4 border-t border-slate-100 px-6 py-5 md:flex-row md:items-center md:justify-between">
+                <p className="text-sm font-medium text-slate-500">
+                  Hiển thị {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, dayAppointments.length)} trong tổng số {dayAppointments.length} lịch hẹn
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentPage === 1}
+                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <FiChevronLeft size={18} />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={cx(
+                        "flex h-11 w-11 items-center justify-center rounded-xl border text-sm font-bold transition",
+                        currentPage === page
+                          ? "border-blue-600 bg-blue-600 text-white shadow-[0_10px_20px_rgba(37,99,235,0.24)]"
+                          : "border-slate-200 text-slate-500 hover:border-blue-200 hover:text-blue-600"
+                      )}
                     >
-                        Đóng
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={currentPage === totalPages}
+                    onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <FiChevronRight size={18} />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
 
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm" onClick={() => !creating && setCreateOpen(false)} />
+          <div className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-[0_30px_80px_rgba(15,23,42,0.25)]">
+            <div className="border-b border-slate-200 bg-slate-50 px-6 py-5">
+              <h2 className="text-xl font-bold text-slate-900">Tạo lịch hẹn</h2>
+              <p className="mt-1 text-sm text-slate-500">Chọn bệnh nhân và thời gian tái khám.</p>
+            </div>
+
+            <div className="grid gap-4 p-6">
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-600">Bệnh nhân</span>
+                <select
+                  value={createForm.patientProfileId}
+                  onChange={(event) =>
+                    setCreateForm((form) => ({ ...form, patientProfileId: event.target.value }))
+                  }
+                  disabled={patientsLoading}
+                  className="h-12 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+                >
+                  {patientsLoading ? (
+                    <option>Đang tải bệnh nhân...</option>
+                  ) : patients.length === 0 ? (
+                    <option value="">Chưa có bệnh nhân</option>
+                  ) : (
+                    patients.map((patient) => (
+                      <option key={patient.id} value={patient.id}>
+                        {patient.fullName || patient.user?.fullName || `Bệnh nhân #${patient.id}`}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+
+              <div className="grid gap-4">
+                <label className="grid gap-2">
+                  <span className="text-sm font-bold text-slate-600">Thời gian hẹn</span>
+                  <input
+                    type="datetime-local"
+                    value={createForm.scheduledAt}
+                    onChange={(event) =>
+                      setCreateForm((form) => ({ ...form, scheduledAt: event.target.value }))
+                    }
+                    className="h-12 rounded-2xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+                  />
+                </label>
+
+                </div>
+
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-600">Lý do khám</span>
+                <textarea
+                  value={createForm.reason}
+                  onChange={(event) =>
+                    setCreateForm((form) => ({ ...form, reason: event.target.value }))
+                  }
+                  rows={3}
+                  className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+                  placeholder="Ví dụ: Tái khám, kiểm tra định kỳ..."
+                />
+              </label>
+
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-600">Mã bệnh viện (nếu cần)</span>
+                <input
+                  type="number"
+                  value={createForm.clinicId}
+                  onChange={(event) =>
+                    setCreateForm((form) => ({ ...form, clinicId: event.target.value }))
+                  }
+                  className="h-12 rounded-2xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+                  placeholder="Để trống nếu backend tự xác định"
+                />
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                disabled={creating}
+                className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={doCreateAppointment}
+                disabled={creating || patientsLoading || !createForm.patientProfileId}
+                className="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-[0_14px_28px_rgba(37,99,235,0.24)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {creating ? "Đang tạo..." : "Tạo lịch hẹn"}
+              </button>
+            </div>
+          </div>
         </div>
-    );
+      )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Xác nhận lịch hẹn"
+        description={`Xác nhận lịch hẹn #${selectedAppointment?.id || ""} với bệnh nhân "${selectedAppointment?.patientName || ""}"?`}
+        confirmText="Xác nhận"
+        confirmColor="success"
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={doConfirm}
+      />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="Hủy lịch hẹn"
+        description={`Hủy lịch hẹn #${selectedAppointment?.id || ""} với bệnh nhân "${selectedAppointment?.patientName || ""}"?`}
+        confirmText="Hủy lịch"
+        confirmColor="danger"
+        onClose={() => setCancelOpen(false)}
+        onConfirm={doCancel}
+      />
+    </div>
+  );
 }

@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FiPlus, FiSearch, FiEdit2, FiTrash2, FiX, FiCheck, FiDollarSign, FiFileText } from "react-icons/fi";
 import api from "../../services/api";
+import { confirmAction } from "../../utils/uiFeedback";
 
 function cx(...classes) {
     return classes.filter(Boolean).join(" ");
@@ -195,7 +196,11 @@ export default function AdminServices() {
 
     const onDelete = async (svc) => {
         try {
-            const ok = window.confirm(`Xoá (ngưng hoạt động) dịch vụ "${svc?.name || ""}"?`);
+            const ok = await confirmAction({
+                title: "Ngưng hoạt động dịch vụ",
+                message: `Dịch vụ "${svc?.name || ""}" sẽ không còn được sử dụng cho lượt khám mới.`,
+                confirmText: "Ngưng hoạt động",
+            });
             if (!ok) return;
 
             await deleteServiceApi(svc.id);
@@ -208,8 +213,8 @@ export default function AdminServices() {
     };
 
     return (
-        <div className="max-w-6xl mx-auto space-y-4">
-            <div>
+        <div className="mx-auto max-w-6xl space-y-4">
+            <div className="mb-6">
                     <div className="text-3xl font-extrabold text-slate-900">Quản lý dịch vụ</div>
                     {/* <div className="mt-1 text-sm text-slate-500">
                         Danh sách hóa đơn theo bệnh án (MedicalRecord). Không phải danh sách Payment.

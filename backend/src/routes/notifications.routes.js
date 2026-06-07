@@ -1,11 +1,11 @@
 import express from "express";
 import { listMyNotifications, markRead, markAllRead } from "../controllers/notifications.controller.js";
-import { requireAuth } from "../middlewares/auth.js";
+import { auth } from "../middlewares/auth.js";
 
 const router = express.Router();
 
-router.get("/me", requireAuth, listMyNotifications);
-router.patch("/:id/read", requireAuth, markRead);
-router.patch("/me/read-all", requireAuth, markAllRead);
+router.get("/me", auth, listMyNotifications);
+router.patch("/me/read-all", auth, markAllRead);
+router.patch("/:id/read", auth, markRead);
 
 export default router;

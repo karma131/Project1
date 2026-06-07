@@ -92,12 +92,10 @@ export default function PatientInvoicesPage() {
     };
 
     return (
-        <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-2xl font-semibold text-slate-800">
-                    Hóa đơn
-                </p>
-                <p className="text-sm text-slate-500">
+        <div className="mx-auto max-w-6xl space-y-4">
+            <div className="mb-6">
+                <h1 className="text-3xl font-extrabold text-slate-900">Hóa đơn</h1>
+                <p className="mt-1 text-sm text-slate-500">
                     Chọn một bệnh án để xem chi tiết hóa đơn và gửi bill thanh toán.
                 </p>
             </div>
@@ -119,7 +117,7 @@ export default function PatientInvoicesPage() {
                         <div className="text-sm text-slate-500">Đang tải...</div>
                     ) : records.length === 0 ? (
                         <div className="text-sm text-slate-500">
-                            Bạn chưa có bệnh án nào (hoặc API trả về rỗng).
+                            Bạn chưa có bệnh án nào.
                         </div>
                     ) : (
                         <ul className="space-y-2">

@@ -17,9 +17,9 @@ export default function Home() {
               A
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="font-semibold text-lg">Anna Clinic</span>
+              <span className="font-semibold text-lg">Anna Hospital</span>
               <span className="text-xs text-slate-500">
-                Đặt lịch khám trực tuyến
+                Hệ thống bệnh viện đa khoa
               </span>
             </div>
           </div>
@@ -71,19 +71,17 @@ export default function Home() {
             {/* Left */}
             <div className="order-2 md:order-1">
               <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-600 mb-4">
-                Đặt lịch nhanh • Không phải chờ đợi
+                Tiếp nhận nhanh • Điều phối theo khoa
               </span>
 
               <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-slate-900 leading-tight mb-4">
-                Đặt lịch khám
+                Đặt lịch khám tại bệnh viện
                 <br />
-                <span className="block mt-2 text-sky-500">với bác sĩ uy tín</span>
+                <span className="block mt-2 text-sky-500">với đội ngũ chuyên khoa</span>
               </h1>
 
               <p className="text-slate-600 text-sm md:text-base mb-6 max-w-xl">
-                Dễ dàng chọn chuyên khoa, xem lịch trống và đặt lịch khám chỉ trong vài
-                thao tác. Hồ sơ khám bệnh được lưu trữ tập trung, thuận tiện tra cứu
-                khi cần.
+                Dễ dàng chọn khoa khám, xem lịch tiếp nhận và đặt lịch với đội ngũ bác sĩ chuyên khoa chỉ trong vài thao tác. Hồ sơ bệnh án, lịch sử khám và thanh toán được quản lý tập trung theo quy trình bệnh viện.
               </p>
 
               {/* Avatars */}
@@ -95,8 +93,8 @@ export default function Home() {
                 </div>
                 <p className="text-xs md:text-sm text-slate-500">
                   Hơn{" "}
-                  <span className="font-semibold text-slate-700">5.000</span> lượt
-                  đặt lịch mỗi tháng.
+                  <span className="font-semibold text-slate-700">20.000</span> lượt
+                  tiếp nhận và đặt lịch mỗi tháng.
                 </p>
               </div>
 
@@ -125,7 +123,7 @@ export default function Home() {
             <div className="order-1 md:order-2 relative">
               {/* <div className="absolute top-5 left-5 rounded-full bg-white/15 border border-white/30 px-3 py-1 text-xs text-white flex items-center gap-2 backdrop-blur">
                 <span className="h-2 w-2 rounded-full bg-emerald-300" />
-                Đặt lịch online & tại phòng khám
+                Đặt lịch online & tại bệnh viện
               </div> */}
 
               <div className="flex justify-center mt-6 md:mt-8">
@@ -142,17 +140,16 @@ export default function Home() {
           <section id="booking" className="mt-16">
             <div className="text-center mb-8">
               <h2 className="text-2xl md:text-3xl font-bold text-slate-900">
-                Tìm theo chuyên khoa
+                Tìm theo khoa khám
               </h2>
               <p className="text-sm md:text-base text-slate-500 mt-2 max-w-2xl mx-auto">
-                Chọn chuyên khoa phù hợp, xem lịch trống của bác sĩ và đặt lịch khám
-                chỉ trong vài bước.
+                Chọn khoa khám phù hợp, xem lịch tiếp nhận của bác sĩ và đặt lịch khám tại bệnh viện chỉ trong vài bước.
               </p>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
               {[
-                "Nội tổng quát",
+                "Nội tổng hợp",
                 "Nhi khoa",
                 "Da liễu",
                 "Tim mạch",
@@ -182,37 +179,35 @@ export default function Home() {
           >
             <div>
               <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-4">
-                Vì sao chọn Anna Clinic?
+                Vì sao chọn Anna Hospital?
               </h2>
               <p className="text-sm md:text-base text-slate-600 mb-6">
-                Anna Clinic giúp bệnh nhân đặt lịch khám nhanh chóng, minh bạch lịch
-                trống của bác sĩ và lưu trữ toàn bộ hồ sơ khám chữa bệnh trên một nền
-                tảng duy nhất.
+                Anna Hospital hỗ trợ bệnh nhân đặt lịch khám, điều phối chuyên khoa, quản lý bệnh án và thanh toán trên một nền tảng thống nhất cho quy mô bệnh viện đa khoa.
               </p>
               <ul className="space-y-3 text-sm md:text-base text-slate-700">
-                <li>✔ Đặt lịch online 24/7, hạn chế phải chờ đợi.</li>
-                <li>✔ Bác sĩ được đánh giá công khai, minh bạch.</li>
-                <li>✔ Lưu trữ hồ sơ khám, đơn thuốc, lịch sử tái khám.</li>
-                <li>✔ AI gợi ý chuyên khoa & bác sĩ phù hợp.</li>
+                <li>✔ Đặt lịch online 24/7, giảm thời gian chờ tại khu tiếp nhận.</li>
+                <li>✔ Đội ngũ bác sĩ chuyên khoa được cập nhật hồ sơ và lịch làm việc rõ ràng.</li>
+                <li>✔ Lưu trữ bệnh án, đơn thuốc, dịch vụ cận lâm sàng và lịch sử tái khám.</li>
+                <li>✔ AI hỗ trợ gợi ý khoa khám và bác sĩ phù hợp với triệu chứng.</li>
               </ul>
             </div>
 
             <div className="bg-white rounded-3xl shadow-md p-6 border border-slate-100">
               <h3 className="font-semibold text-slate-900 mb-4">
-                Quy trình đặt lịch trong 3 bước
+                Quy trình tiếp nhận trong 3 bước
               </h3>
               <ol className="space-y-4 text-sm md:text-base text-slate-700">
                 <li>
                   <span className="font-semibold text-sky-500">Bước 1:</span>{" "}
-                  Chọn chuyên khoa hoặc bác sĩ bạn muốn khám.
+                  Chọn khoa khám hoặc bác sĩ chuyên khoa phù hợp.
                 </li>
                 <li>
                   <span className="font-semibold text-sky-500">Bước 2:</span>{" "}
-                  Chọn khung giờ trống phù hợp.
+                  Chọn khung giờ tiếp nhận phù hợp.
                 </li>
                 <li>
                   <span className="font-semibold text-sky-500">Bước 3:</span>{" "}
-                  Xác nhận thông tin & nhận mã đặt lịch qua SMS/email.
+                  Xác nhận thông tin và nhận mã đặt lịch qua SMS/email.
                 </li>
               </ol>
             </div>
@@ -228,8 +223,7 @@ export default function Home() {
                 Liên hệ & hỗ trợ
               </h2>
               <p className="text-sm md:text-base text-slate-600">
-                Cần hỗ trợ đặt lịch hoặc tư vấn sử dụng hệ thống? Đội ngũ chăm sóc
-                khách hàng luôn sẵn sàng.
+                Cần hỗ trợ đặt lịch, tiếp nhận viện phí hoặc tư vấn sử dụng hệ thống? Tổng đài bệnh viện luôn sẵn sàng.
               </p>
             </div>
 
@@ -247,7 +241,7 @@ export default function Home() {
           </section>
 
           <footer className="mt-10 py-6 text-center text-xs text-slate-500">
-            © {new Date().getFullYear()} Anna Clinic. Đã đăng ký bản quyền.
+            © {new Date().getFullYear()} Anna Hospital. Đã đăng ký bản quyền.
           </footer>
         </main>
       </div>

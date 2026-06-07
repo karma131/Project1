@@ -1,6 +1,7 @@
 import { PrismaClient } from "../../generated/prisma/index.js";
 import { badRequest, forbidden, notFound, ok, serverError } from "../utils/response.js";
 import { parsePaging, parseSort } from "../utils/query.js";
+import { notifyAppointmentCreated, notifyAppointmentStatus } from "../utils/notifications.js";
 
 const prisma = new PrismaClient();
 const canViewAppointment = (user, appt) => {
@@ -51,6 +52,8 @@ export const createAppointment = async (req, res) => {
                 reason,
             },
         });
+
+        await notifyAppointmentCreated(appt.id, "PATIENT");
 
         return ok(res, { appointment: appt }, "Booked");
     } catch (e) {
@@ -129,7 +132,7 @@ export const listAppointments = async (req, res) => {
                     doctor: {
                         select: {
                             id: true,
-                            user: { select: { fullName: true, phone: true, email: true } },
+                            user: { select: { fullName: true, phone: true, email: true, avatar: true } },
                             specialty: { select: { id: true, name: true } },
                             clinic: { select: { id: true, name: true } },
                         },
@@ -137,7 +140,7 @@ export const listAppointments = async (req, res) => {
                     patient: {
                         select: {
                             id: true,
-                            user: { select: { fullName: true, phone: true, email: true } },
+                            user: { select: { fullName: true, phone: true, email: true, avatar: true } },
                         },
                     },
                     dependent: { select: { id: true, fullName: true } },
@@ -165,7 +168,7 @@ export const getAppointment = async (req, res) => {
                 doctor: {
                     select: {
                         id: true,
-                        user: { select: { fullName: true, phone: true, email: true } },
+                        user: { select: { fullName: true, phone: true, email: true, avatar: true } },
                         specialty: { select: { id: true, name: true } },
                         clinic: { select: { id: true, name: true, address: true } },
                     },
@@ -173,7 +176,7 @@ export const getAppointment = async (req, res) => {
                 patient: {
                     select: {
                         id: true,
-                        user: { select: { fullName: true, phone: true, email: true } },
+                        user: { select: { fullName: true, phone: true, email: true, avatar: true } },
                         dob: true,
                         gender: true,
                         address: true,
@@ -227,6 +230,8 @@ export const cancelAppointment = async (req, res) => {
             },
         });
 
+        await notifyAppointmentStatus(updated.id, newStatus, role);
+
         return ok(res, { appointment: updated }, "Cancelled");
     } catch (e) {
         if (e.message === "NOT_FOUND") return notFound(res);
@@ -254,6 +259,8 @@ export const confirmAppointment = async (req, res) => {
             data: { status: "CONFIRMED" },
         });
 
+        await notifyAppointmentStatus(id, "CONFIRMED", String(user?.role || "").toUpperCase());
+
         return ok(res, {}, "Confirmed");
     } catch (err) {
         return serverError(res, err);
@@ -275,6 +282,8 @@ export const completeAppointment = async (req, res) => {
             where: { id },
             data: { status: "COMPLETED" },
         });
+
+        await notifyAppointmentStatus(id, "COMPLETED", String(user?.role || "").toUpperCase());
 
         return ok(res, {}, "Completed");
     } catch (err) {
@@ -341,6 +350,9 @@ export const rescheduleAppointment = async (req, res) => {
             return created;
         });
 
+        await notifyAppointmentStatus(appt.id, "RESCHEDULED", role);
+        await notifyAppointmentCreated(newAppt.id, role);
+
         return ok(res, { appointment: newAppt }, "Rescheduled");
     } catch (e) {
         if (e.message === "NOT_FOUND") return notFound(res);
@@ -387,6 +399,8 @@ export const createFollowUpFromAppointment = async (req, res) => {
                 medicalRecordId: fromAppt.medicalRecordId ?? null,
             },
         });
+
+        await notifyAppointmentCreated(newAppt.id, role);
 
         return ok(res, { appointment: newAppt }, "Follow-up created");
     } catch (e) {
@@ -448,6 +462,8 @@ export async function createFollowUp(req, res) {
                 medicalRecordId,
             },
         });
+
+        await notifyAppointmentCreated(appt.id, role);
 
         return ok(res, { appointment: appt }, "OK");
     } catch (e) {

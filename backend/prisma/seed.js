@@ -306,7 +306,7 @@ async function ensureMedicalRecordServicesAndPayments({
 }
 
 async function main() {
-    console.log("🚀 Seeding Anna Clinic...");
+    console.log("🚀 Seeding Anna Hospital...");
 
     // =========================
     // 1) ADMIN
@@ -339,20 +339,20 @@ async function main() {
     const clinic = await prisma.clinic.upsert({
         where: { id: 1 },
         update: {
-            name: "Anna Clinic",
+            name: "Anna Hospital",
             address: "123 Nguyễn Trãi, Hà Nội",
             phone: "0901234567",
-            description: "Phòng khám Anna Clinic - chăm sóc sức khỏe toàn diện.",
+            description: "Bệnh viện Anna Hospital - chăm sóc sức khỏe toàn diện theo mô hình đa khoa.",
         },
         create: {
-            name: "Anna Clinic",
+            name: "Anna Hospital",
             address: "123 Nguyễn Trãi, Hà Nội",
             phone: "0901234567",
-            description: "Phòng khám Anna Clinic - chăm sóc sức khỏe toàn diện.",
+            description: "Bệnh viện Anna Hospital - chăm sóc sức khỏe toàn diện theo mô hình đa khoa.",
         },
     });
 
-    console.log("✅ Clinic:", clinic.name);
+    console.log("✅ Hospital:", clinic.name);
 
     // =========================
     // 3) SPECIALTIES
@@ -386,7 +386,7 @@ async function main() {
     const doctorsSeed = [
         {
             fullName: "Nguyễn Văn Khoa",
-            email: "khoa.nguyen@annaclinic.com",
+            email: "khoa.nguyen@annahospital.com",
             phone: "0911223344",
             plainPassword: "Doctor@123",
             specialtyId: specTimMach?.id ?? null,
@@ -396,7 +396,7 @@ async function main() {
         },
         {
             fullName: "Phạm Đức Long",
-            email: "long.pham@annaclinic.com",
+            email: "long.pham@annahospital.com",
             phone: "0911002200",
             plainPassword: "Doctor@123",
             specialtyId: specTimMach?.id ?? null,
@@ -406,7 +406,7 @@ async function main() {
         },
         {
             fullName: "Trần Thị Mai",
-            email: "mai.tran@annaclinic.com",
+            email: "mai.tran@annahospital.com",
             phone: "0933445566",
             plainPassword: "Doctor@123",
             specialtyId: specNoiTongHop?.id ?? null,
@@ -416,7 +416,7 @@ async function main() {
         },
         {
             fullName: "Lê Quang Huy",
-            email: "huy.le@annaclinic.com",
+            email: "huy.le@annahospital.com",
             phone: "0909111222",
             plainPassword: "Doctor@123",
             specialtyId: specNoiTongHop?.id ?? null,
@@ -426,7 +426,7 @@ async function main() {
         },
         {
             fullName: "Hoàng Lan Chi",
-            email: "chi.hoang@annaclinic.com",
+            email: "chi.hoang@annahospital.com",
             phone: "0944552211",
             plainPassword: "Doctor@123",
             specialtyId: specDaLieu?.id ?? null,
@@ -436,7 +436,7 @@ async function main() {
         },
         {
             fullName: "Vũ Thu Trang",
-            email: "trang.vu@annaclinic.com",
+            email: "trang.vu@annahospital.com",
             phone: "0977889900",
             plainPassword: "Doctor@123",
             specialtyId: specDaLieu?.id ?? null,
@@ -446,7 +446,7 @@ async function main() {
         },
         {
             fullName: "Đặng Thị Hạnh",
-            email: "hanh.dang@annaclinic.com",
+            email: "hanh.dang@annahospital.com",
             phone: "0966221100",
             plainPassword: "Doctor@123",
             specialtyId: specNhiKhoa?.id ?? null,
@@ -456,7 +456,7 @@ async function main() {
         },
         {
             fullName: "Ngô Minh Tuấn",
-            email: "tuan.ngo@annaclinic.com",
+            email: "tuan.ngo@annahospital.com",
             phone: "0988332211",
             plainPassword: "Doctor@123",
             specialtyId: specTMH?.id ?? null,
@@ -548,7 +548,7 @@ async function main() {
     for (let i = 0; i < patientNames.length; i++) {
         const created = await upsertPatient({
             fullName: patientNames[i],
-            email: `patient${String(i + 1).padStart(2, "0")}@annaclinic.com`,
+            email: `patient${String(i + 1).padStart(2, "0")}@annahospital.com`,
             phone: `09${randInt(10000000, 99999999)}`,
             passwordHash: patientPassHash,
         });

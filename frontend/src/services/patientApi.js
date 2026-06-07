@@ -90,6 +90,11 @@ export async function getDoctorById(doctorId) {
     return unwrap(res);
 }
 
+export async function getSpecialties() {
+    const res = await api.get("/specialties");
+    return unwrap(res);
+}
+
 /**
  * Medical Records
  */

@@ -18,14 +18,20 @@ import patientChatRoutes from "./routes/patientChat.routes.js";
 import paymentsRoutes from "./routes/payments.routes.js";
 import billingRoutes from "./routes/billing.routes.js";
 import serviceRoutes from "./routes/services.routes.js";
+import hospitalRoutes from "./routes/hospital.routes.js";
+import staffRoutes from "./routes/staff.routes.js";
+import notificationRoutes from "./routes/notifications.routes.js";
+import meRoutes from "./routes/me.routes.js";
+import reportsRoutes from "./routes/reports.routes.js";
 dotenv.config();
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "10mb" }));
 app.use(morgan('dev'));
 
 app.use("/api", authRoutes);
+app.use("/api", meRoutes);
 app.use("/api/doctors", doctorRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/specialties", specialtyRoutes);
@@ -38,6 +44,10 @@ app.use("/api/patient-chat", patientChatRoutes);
 app.use("/api/payments", paymentsRoutes);
 app.use("/api/billing", billingRoutes);
 app.use("/api/services", serviceRoutes);
+app.use("/api/hospital", hospitalRoutes);
+app.use("/api/staff", staffRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/reports", reportsRoutes);
 app.get('/', (req, res) => {
   res.send('Backend server is running! Try /api/health for details.');
 });

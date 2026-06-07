@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import api from "../services/api";
+import { confirmAction } from "../utils/uiFeedback";
 
 export default function PatientTable() {
   const [patients, setPatients] = useState([]);
@@ -61,7 +62,12 @@ export default function PatientTable() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Bạn có chắc muốn xoá bệnh nhân này?")) return;
+    const confirmed = await confirmAction({
+      title: "Xóa bệnh nhân",
+      message: "Bạn có chắc muốn xóa bệnh nhân này?",
+      confirmText: "Xóa bệnh nhân",
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/patients/${id}`);
       setPatients((prev) => prev.filter((p) => p.id !== id));

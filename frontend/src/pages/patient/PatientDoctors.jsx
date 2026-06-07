@@ -1,6 +1,13 @@
-// src/pages/patient/PatientDoctors.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+    FiBookOpen,
+    FiCalendar,
+    FiMessageCircle,
+    FiSearch,
+    FiSliders,
+    FiStar,
+} from "react-icons/fi";
 import { getDoctors } from "../../services/patientApi";
 import { formatDoctorNameWithDegree } from "../../utils/doctorUi";
 
@@ -33,128 +40,158 @@ const DOCTOR_IMAGES = {
 };
 
 function initials(name = "") {
-    const s = String(name).trim();
-    if (!s) return "DR";
-    const parts = s.split(/\s+/).slice(0, 2);
-    return parts.map((p) => p[0]?.toUpperCase()).join("");
+    const value = String(name).trim();
+    if (!value) return "DR";
+    return value
+        .split(/\s+/)
+        .slice(-2)
+        .map((part) => part[0]?.toUpperCase())
+        .join("");
 }
 
 function getDoctorImageById(id) {
-    return DOCTOR_IMAGES[Number(id)] || null;
+    const numericId = Number(id);
+    if (DOCTOR_IMAGES[numericId]) return DOCTOR_IMAGES[numericId];
+    const keys = Object.keys(DOCTOR_IMAGES).map(Number).sort((a, b) => a - b);
+    if (!keys.length) return null;
+    return DOCTOR_IMAGES[keys[((numericId || 1) - 1) % keys.length]];
 }
 
 function getDoctorSpecialtyName(doctor) {
-    return (
-        doctor?.specialty?.name ??
-        doctor?.specialty ??
-        doctor?.specialtyName ??
-        ""
-    );
+    return doctor?.specialty?.name ?? doctor?.specialty ?? doctor?.specialtyName ?? "";
 }
 
-function SpecialtyText({ doctor }) {
-    const specialty = getDoctorSpecialtyName(doctor) || "Chưa rõ";
-    return <span>{specialty}</span>;
-}
-
-function DoctorCard({ doctor, onClick }) {
+function DoctorCard({ doctor, onClick, onBook }) {
     const fullName = doctor?.user?.fullName ?? doctor?.fullName ?? "Bác sĩ";
     const avatarUrl =
         doctor?.avatarUrl ??
         doctor?.user?.avatarUrl ??
         doctor?.photoUrl ??
         getDoctorImageById(doctor?.id);
-
-    const available = doctor?.isAvailable ?? true;
+    const specialty = getDoctorSpecialtyName(doctor) || "Chuyên khoa";
+    const experience = Number(doctor?.experienceYears || 0);
+    const rating = doctor?.avgRating != null ? Number(doctor.avgRating || 0).toFixed(1) : "5.0";
+    const ratingCount = Number(doctor?.ratingCount || 0);
+    const education =
+        doctor?.education ||
+        doctor?.university ||
+        doctor?.qualification ||
+        "Đại học Y Hà Nội";
+    const bio =
+        doctor?.bio ||
+        `Bác sĩ chuyên khoa ${specialty}, tận tâm thăm khám, tư vấn và điều trị cho người bệnh.`;
 
     return (
-        <button
-            type="button"
+        <article
+            role="button"
+            tabIndex={0}
             onClick={onClick}
+            onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onClick();
+                }
+            }}
             className={[
-                "group w-full text-left rounded-2xl border border-slate-200 bg-white overflow-hidden",
-                "transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)]",
-                "focus:outline-none focus:ring-4 focus:ring-slate-200",
+                "group flex h-full cursor-pointer flex-col overflow-hidden rounded-[26px] border border-cyan-100 bg-white p-4 text-left",
+                "shadow-[0_16px_45px_rgba(8,145,178,0.08)] transition-all duration-300",
+                "hover:-translate-y-1 hover:border-cyan-200 hover:shadow-[0_22px_60px_rgba(8,145,178,0.15)]",
+                "focus:outline-none focus:ring-4 focus:ring-cyan-100",
             ].join(" ")}
         >
-            {/* Image */}
-            <div className="relative bg-slate-50">
-                <div className="aspect-[4/3] w-full overflow-hidden">
-                    {avatarUrl ? (
-                        <img
-                            src={avatarUrl}
-                            alt={fullName}
-                            className="h-full w-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]"
-                            loading="lazy"
-                        />
-                    ) : (
-                        <div className="h-full w-full grid place-items-center bg-gradient-to-br from-slate-100 to-slate-50">
-                            <div className="h-16 w-16 rounded-2xl bg-white border border-slate-200 grid place-items-center shadow-sm">
-                                <span className="text-lg font-extrabold text-slate-700">
-                                    {initials(fullName)}
-                                </span>
-                            </div>
+            <div className="relative h-52 overflow-hidden rounded-[18px] bg-gradient-to-br from-cyan-50 via-white to-sky-50 sm:h-56">
+                {avatarUrl ? (
+                    <img
+                        src={avatarUrl}
+                        alt={fullName}
+                        className="h-full w-full object-contain object-bottom transition-transform duration-500 group-hover:scale-[1.035]"
+                        loading="lazy"
+                    />
+                ) : (
+                    <div className="grid h-full place-items-center">
+                        <div className="grid h-24 w-24 place-items-center rounded-full bg-white shadow-sm ring-8 ring-cyan-50">
+                            <span className="text-lg font-bold text-cyan-700">{initials(fullName)}</span>
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
 
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/70 via-transparent to-transparent" />
+                <div className="absolute right-3 top-3 rounded-2xl bg-white/95 px-3 py-2 text-center shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur">
+                    <p className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-slate-700">
+                        <FiStar className="h-4 w-4 fill-amber-400 text-amber-400" />
+                        {rating}
+                    </p>
+                    <p className="mt-0.5 text-[10px] font-semibold text-slate-500">{ratingCount} đánh giá</p>
+                </div>
             </div>
 
-            {/* Content */}
-            <div className="p-4">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                    <span className="inline-flex items-center gap-2 text-emerald-700">
-                        <span
-                            className={[
-                                "h-2 w-2 rounded-full",
-                                available ? "bg-emerald-500" : "bg-slate-400",
-                            ].join(" ")}
-                        />
-                        {available ? "Online" : "Offline"}
-                    </span>
-
-                    {doctor?.avgRating != null ? (
-                        <span className="ml-auto text-slate-500">
-                            ⭐ {Number(doctor.avgRating || 0).toFixed(1)}
-                            {doctor?.ratingCount ? ` (${doctor.ratingCount})` : ""}
-                        </span>
-                    ) : null}
-                </div>
-
-                <div className="mt-2 text-base font-extrabold text-slate-900 line-clamp-1">
+            <div className="flex flex-1 flex-col px-1 pb-1 pt-4">
+                <span className="w-fit rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-cyan-700">
+                    {specialty}
+                </span>
+                <h3 className="mt-2 text-lg font-extrabold leading-tight text-slate-900">
                     {formatDoctorNameWithDegree(doctor)}
+                </h3>
+                <p className="mt-2 line-clamp-2 min-h-10 text-[13px] leading-5 text-slate-500">{bio}</p>
+
+                <div className="mt-5 grid grid-cols-2 divide-x divide-slate-200">
+                    <div className="flex min-w-0 items-start gap-2.5 pr-3">
+                        <FiCalendar className="mt-0.5 h-5 w-5 shrink-0 text-cyan-500" />
+                        <div>
+                            <p className="text-xs font-extrabold text-slate-700">{experience || 0}+ năm</p>
+                            <p className="mt-0.5 text-[10px] font-medium text-slate-500">Kinh nghiệm</p>
+                        </div>
+                    </div>
+                    <div className="flex min-w-0 items-start gap-2.5 pl-3">
+                        <FiBookOpen className="mt-0.5 h-5 w-5 shrink-0 text-cyan-500" />
+                        <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-slate-700">{education}</p>
+                            <p className="mt-0.5 text-[10px] font-medium text-slate-500">
+                                {doctor?.degree ? "Trình độ chuyên môn" : "Bác sĩ chuyên khoa"}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
-                <div className="mt-1 text-sm text-slate-600">
-                    <SpecialtyText doctor={doctor} />
-                </div>
-
-                <div className="mt-4 flex items-center gap-2">
-                    <span className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 group-hover:bg-slate-50">
-                        Xem hồ sơ
-                    </span>
-                    <span className="inline-flex items-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white group-hover:bg-slate-800">
-                        Đặt lịch
-                    </span>
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                    <button
+                        type="button"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onClick();
+                        }}
+                        className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-300 bg-white px-3 py-3 text-xs font-extrabold text-cyan-700 transition hover:bg-cyan-50"
+                    >
+                        <FiMessageCircle className="h-4 w-4" />
+                        Chat tư vấn
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onBook();
+                        }}
+                        className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-400 px-3 py-3 text-xs font-extrabold text-white shadow-[0_10px_22px_rgba(45,212,191,0.28)] transition hover:from-cyan-600 hover:to-teal-500"
+                    >
+                        <FiCalendar className="h-4 w-4" />
+                        Đặt lịch khám
+                    </button>
                 </div>
             </div>
-        </button>
+        </article>
     );
 }
 
 function SkeletonCard() {
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden animate-pulse">
-            <div className="aspect-[4/3] bg-slate-100" />
-            <div className="p-4">
-                <div className="h-3 w-24 bg-slate-100 rounded" />
-                <div className="mt-3 h-4 w-2/3 bg-slate-100 rounded" />
-                <div className="mt-2 h-3 w-1/2 bg-slate-100 rounded" />
-                <div className="mt-2 h-3 w-1/3 bg-slate-100 rounded" />
-                <div className="mt-4 flex gap-2">
-                    <div className="h-9 w-24 bg-slate-100 rounded-xl" />
-                    <div className="h-9 w-24 bg-slate-200 rounded-xl" />
+        <div className="rounded-[26px] border border-cyan-100 bg-white p-4 shadow-[0_16px_45px_rgba(8,145,178,0.07)]">
+            <div className="h-56 animate-pulse rounded-[18px] bg-cyan-50" />
+            <div className="space-y-3 px-1 pb-1 pt-4">
+                <div className="h-3 w-28 animate-pulse rounded bg-slate-100" />
+                <div className="h-5 w-3/4 animate-pulse rounded bg-slate-100" />
+                <div className="h-10 animate-pulse rounded-xl bg-slate-100" />
+                <div className="grid grid-cols-2 gap-3">
+                    <div className="h-12 animate-pulse rounded-xl bg-cyan-50" />
+                    <div className="h-12 animate-pulse rounded-xl bg-cyan-50" />
                 </div>
             </div>
         </div>
@@ -166,10 +203,8 @@ export default function PatientDoctors() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-
     const [q, setQ] = useState("");
     const [specialty, setSpecialty] = useState("");
-
     const [items, setItems] = useState([]);
 
     const safeItems = useMemo(() => {
@@ -177,17 +212,17 @@ export default function PatientDoctors() {
     }, [items]);
 
     const filteredItems = useMemo(() => {
-        const qq = String(q || "").trim().toLowerCase();
-        const spec = String(specialty || "").trim();
+        const normalizedQuery = String(q || "").trim().toLowerCase();
+        const selectedSpecialty = String(specialty || "").trim();
 
-        return safeItems.filter((d) => {
-            const name = String(d?.user?.fullName ?? d?.fullName ?? "").toLowerCase();
-            const matchName = qq ? name.includes(qq) : true;
-
-            const dSpec = getDoctorSpecialtyName(d);
-            const matchSpecialty = spec ? String(dSpec || "") === spec : true;
-
-            return matchName && matchSpecialty;
+        return safeItems.filter((doctor) => {
+            const name = String(doctor?.user?.fullName ?? doctor?.fullName ?? "").toLowerCase();
+            const matchesName = normalizedQuery ? name.includes(normalizedQuery) : true;
+            const doctorSpecialty = getDoctorSpecialtyName(doctor);
+            const matchesSpecialty = selectedSpecialty
+                ? String(doctorSpecialty || "") === selectedSpecialty
+                : true;
+            return matchesName && matchesSpecialty;
         });
     }, [safeItems, q, specialty]);
 
@@ -195,13 +230,15 @@ export default function PatientDoctors() {
         try {
             setLoading(true);
             setError("");
-
-            const res = await getDoctors(query ? { q: query } : {});
-            const list = res?.data ?? res?.items ?? res ?? [];
-
+            const response = await getDoctors(query ? { q: query } : {});
+            const list = response?.data ?? response?.items ?? response ?? [];
             setItems(Array.isArray(list) ? list : []);
-        } catch (e) {
-            setError(e?.response?.data?.message || e?.message || "Lỗi tải danh sách bác sĩ");
+        } catch (requestError) {
+            setError(
+                requestError?.response?.data?.message ||
+                requestError?.message ||
+                "Lỗi tải danh sách bác sĩ",
+            );
         } finally {
             setLoading(false);
         }
@@ -211,70 +248,55 @@ export default function PatientDoctors() {
         load("");
     }, []);
 
-    const onSearch = () => {
-        load(q);
-    };
-
-    const onClearFilter = () => {
-        setQ("");
-        setSpecialty("");
-        load("");
-    };
-
     return (
-        <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <p className="text-2xl font-semibold text-slate-800">
-                            Danh sách bác sĩ
+        <div className="mx-auto max-w-7xl space-y-6">
+            <div>
+                <h1 className="text-3xl font-extrabold text-slate-900">Danh sách bác sĩ</h1>
+                <p className="mt-1 text-sm text-slate-500">Tìm kiếm và đặt lịch với bác sĩ phù hợp.</p>
+            </div>
+
+            <div className="overflow-hidden rounded-[32px] border border-cyan-100 bg-white shadow-[0_20px_70px_rgba(8,145,178,0.08)]">
+                <div className="relative bg-gradient-to-r from-cyan-500 to-teal-400 px-6 py-8 text-white md:px-8">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(255,255,255,0.22),transparent_32%),radial-gradient(circle_at_82%_20%,rgba(255,255,255,0.16),transparent_28%)]" />
+                    <div className="relative max-w-3xl">
+                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-50">
+                            Đội ngũ chuyên gia
                         </p>
-                        <p className="text-sm text-slate-500">
-                            Tìm kiếm và lọc bác sĩ theo chuyên khoa.
+                        <p className="mt-3 text-sm font-medium leading-6 text-white/90">
+                            Xem hồ sơ chuyên môn, kinh nghiệm và đặt lịch khám với bác sĩ phù hợp.
                         </p>
                     </div>
+                </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+                <div className="grid gap-3 p-5 md:grid-cols-[minmax(0,1fr)_220px]">
+                    <div className="relative">
+                        <FiSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                        <input
+                            value={q}
+                            onChange={(event) => setQ(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter") load(q);
+                            }}
+                            placeholder="Tìm theo tên bác sĩ..."
+                            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-cyan-300 focus:ring-4 focus:ring-cyan-100"
+                            disabled={loading}
+                        />
+                    </div>
+                    <div className="relative">
+                        <FiSliders className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                         <select
                             value={specialty}
-                            onChange={(e) => setSpecialty(e.target.value)}
-                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
+                            onChange={(event) => setSpecialty(event.target.value)}
+                            className="w-full appearance-none rounded-2xl border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-cyan-300 focus:ring-4 focus:ring-cyan-100"
                             disabled={loading}
                         >
                             <option value="">Tất cả khoa</option>
-                            {DEFAULT_SPECIALTIES.map((s) => (
-                                <option key={s.id} value={s.name}>
-                                    {s.name}
+                            {DEFAULT_SPECIALTIES.map((item) => (
+                                <option key={item.id} value={item.name}>
+                                    {item.name}
                                 </option>
                             ))}
                         </select>
-
-                        <input
-                            value={q}
-                            onChange={(e) => setQ(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") onSearch();
-                            }}
-                            placeholder="Tìm theo tên bác sĩ..."
-                            className="w-full sm:w-72 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300 focus:ring-4 focus:ring-slate-200"
-                            disabled={loading}
-                        />
-
-                        {/* <button
-                            onClick={onSearch}
-                            disabled={loading}
-                            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-                        >
-                            Tìm
-                        </button> */}
-
-                        {/* <button
-                            onClick={onClearFilter}
-                            disabled={loading}
-                            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                        >
-                            Reset
-                        </button> */}
                     </div>
                 </div>
             </div>
@@ -285,31 +307,28 @@ export default function PatientDoctors() {
                 </div>
             ) : null}
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                {loading ? (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {Array.from({ length: 8 }).map((_, i) => (
-                            <SkeletonCard key={i} />
-                        ))}
-                    </div>
-                ) : filteredItems.length === 0 ? (
-                    <div className="py-10 text-center">
-                        <div className="text-sm text-slate-500">
-                            Không có bác sĩ phù hợp
-                        </div>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {filteredItems.map((d) => (
-                            <DoctorCard
-                                key={d.id}
-                                doctor={d}
-                                onClick={() => navigate(`/patient/doctors/${d.id}`)}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
+            {loading ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    {Array.from({ length: 6 }).map((_, index) => (
+                        <SkeletonCard key={index} />
+                    ))}
+                </div>
+            ) : filteredItems.length === 0 ? (
+                <div className="rounded-[28px] border border-slate-200 bg-white py-12 text-center text-sm font-semibold text-slate-500">
+                    Không có bác sĩ phù hợp
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    {filteredItems.map((doctor) => (
+                        <DoctorCard
+                            key={doctor.id}
+                            doctor={doctor}
+                            onClick={() => navigate(`/patient/doctors/${doctor.id}`)}
+                            onBook={() => navigate(`/patient/appointments/new?doctorId=${doctor.id}`)}
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

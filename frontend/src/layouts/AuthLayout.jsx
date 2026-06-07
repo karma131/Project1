@@ -6,7 +6,7 @@ export default function AuthLayout({
   subtitle,
   children,
 
-  brandName = "Anna Clinic",
+  brandName = "Anna Hospital",
   brandDesc = "Chăm sóc sức khỏe dễ dàng hơn mỗi ngày",
   logoText = "A",
   videoSrc = introVideo,

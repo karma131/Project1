@@ -3,32 +3,138 @@
 
 """
 PMC Case Collector
-- Search PubMed Central (PMC) via NCBI Entrez API
+
+Chức năng:
+- Search PubMed Central (PMC) qua NCBI Entrez API
 - Fetch full-text XML
-- Extract likely case-report sections
-- Export to JSONL
+- Extract các section có khả năng là case report/case presentation
+- Export JSONL để dùng cho bài toán tóm tắt bệnh án
 
-Example:
-    python pmc_case_collector.py \
-        --email "your_email@example.com" \
-        --query "pneumonia case report" \
-        --max-results 50 \
-        --output "pmc_cases.jsonl"
+Cách chạy đơn giản:
+    python pmc_case_collector.py
 
-Requirements:
+Cài thư viện:
     pip install biopython lxml
+
 """
 
-import argparse
 import json
 import re
 import sys
 import time
+from pathlib import Path
 from typing import Dict, List, Optional
 from xml.etree import ElementTree as ET
 
 from Bio import Entrez
 
+
+# =========================
+# CONFIG - SỬA Ở ĐÂY
+# =========================
+
+EMAIL = "kiriaanh@gmail.com"
+API_KEY = "67abe95d1a68cf77c2ff9b0d792d9a3b8909" 
+
+OUTPUT_PATH = "pmc_cases.jsonl"
+MAX_RESULTS_PER_QUERY = 50
+FETCH_DELAY = 0.5
+RETRIES = 3
+
+
+QUERIES = [
+    # Respiratory / pulmonary
+    "pneumonia case report",
+    "asthma case report",
+    "tuberculosis case report",
+    "lung cancer case report",
+    "pulmonary embolism case report",
+    "acute respiratory distress syndrome case report",
+    "chronic obstructive pulmonary disease case report",
+    "bronchiectasis case report",
+    "pleural effusion case report",
+    "hemoptysis case report",
+
+    # Infectious disease
+    "sepsis case report",
+    "bacteremia case report",
+    "meningitis case report",
+    "encephalitis case report",
+    "COVID-19 case report",
+    "influenza case report",
+    "dengue case report",
+    "malaria case report",
+    "fungal infection case report",
+    "antimicrobial resistant infection case report",
+
+    # Cardiology / vascular
+    "heart failure case report",
+    "myocardial infarction case report",
+    "arrhythmia case report",
+    "cardiomyopathy case report",
+    "myocarditis case report",
+    "endocarditis case report",
+    "aortic dissection case report",
+    "deep vein thrombosis case report",
+
+    # Neurology
+    "stroke case report",
+    "seizure case report",
+    "epilepsy case report",
+    "myasthenia gravis case report",
+    "Guillain-Barre syndrome case report",
+    "multiple sclerosis case report",
+    "brain tumor case report",
+    "intracranial hemorrhage case report",
+
+    # Gastroenterology / hepatology
+    "gastrointestinal bleeding case report",
+    "appendicitis case report",
+    "pancreatitis case report",
+    "hepatitis case report",
+    "liver failure case report",
+    "cirrhosis case report",
+    "bowel obstruction case report",
+    "inflammatory bowel disease case report",
+
+    # Nephrology / endocrine
+    "acute kidney injury case report",
+    "chronic kidney disease case report",
+    "nephrotic syndrome case report",
+    "diabetes case report",
+    "diabetic ketoacidosis case report",
+    "thyroid storm case report",
+    "adrenal insufficiency case report",
+
+    # Oncology / hematology
+    "leukemia case report",
+    "lymphoma case report",
+    "breast cancer case report",
+    "gastric cancer case report",
+    "colon cancer case report",
+    "anemia case report",
+    "thrombocytopenia case report",
+
+    # Obstetrics / pediatrics
+    "pregnancy case report",
+    "postpartum case report",
+    "pediatric case report",
+    "neonatal case report",
+    "congenital disease case report",
+
+    # Surgery / emergency / complications
+    "postoperative complication case report",
+    "surgical emergency case report",
+    "trauma case report",
+    "drug adverse reaction case report",
+    "rare disease case report",
+    "emergency medicine case report",
+]
+
+
+# =========================
+# PATTERNS
+# =========================
 
 SECTION_TITLE_PATTERNS = [
     r"\bcase\b",
@@ -40,6 +146,8 @@ SECTION_TITLE_PATTERNS = [
     r"\bpresentation of case\b",
     r"\bclinical presentation\b",
     r"\bcase description\b",
+    r"\bcase history\b",
+    r"\bhistory/examination\b",
 ]
 
 CASE_START_PATTERNS = [
@@ -49,12 +157,20 @@ CASE_START_PATTERNS = [
     r"\bA female patient\b",
     r"\bThe patient\b",
     r"\bThis patient\b",
+    r"\bA man\b",
+    r"\bA woman\b",
+    r"\bA boy\b",
+    r"\bA girl\b",
 ]
 
 WHITESPACE_RE = re.compile(r"\s+")
 SECTION_TITLE_RE = re.compile("|".join(SECTION_TITLE_PATTERNS), re.IGNORECASE)
 CASE_START_RE = re.compile("|".join(CASE_START_PATTERNS), re.IGNORECASE)
 
+
+# =========================
+# UTILS
+# =========================
 
 def normalize_text(text: str) -> str:
     return WHITESPACE_RE.sub(" ", text or "").strip()
@@ -71,6 +187,24 @@ def rate_limit_sleep(delay: float) -> None:
         time.sleep(delay)
 
 
+def validate_config() -> None:
+    if MAX_RESULTS_PER_QUERY <= 0:
+        raise ValueError("MAX_RESULTS_PER_QUERY phải > 0")
+
+    if not QUERIES:
+        raise ValueError("QUERIES đang rỗng")
+
+
+# =========================
+# ENTREZ FUNCTIONS
+# =========================
+
+def setup_entrez() -> None:
+    Entrez.email = EMAIL
+    if API_KEY:
+        Entrez.api_key = API_KEY
+
+
 def entrez_search_pmc(query: str, retmax: int) -> List[str]:
     handle = Entrez.esearch(db="pmc", term=query, retmax=retmax)
     record = Entrez.read(handle)
@@ -78,14 +212,17 @@ def entrez_search_pmc(query: str, retmax: int) -> List[str]:
     return list(record.get("IdList", []))
 
 
-def entrez_fetch_pmc_xml(pmc_id: str, retries: int = 3, delay: float = 0.5) -> Optional[str]:
+def entrez_fetch_pmc_xml(
+    pmc_id: str,
+    retries: int = RETRIES,
+    delay: float = FETCH_DELAY,
+) -> Optional[str]:
     for attempt in range(1, retries + 1):
         try:
             handle = Entrez.efetch(db="pmc", id=pmc_id, rettype="full", retmode="xml")
             xml_text = handle.read()
             handle.close()
 
-            # Biopython/HTTP layer may return bytes in some environments
             if isinstance(xml_text, bytes):
                 xml_text = xml_text.decode("utf-8", errors="ignore")
 
@@ -97,9 +234,14 @@ def entrez_fetch_pmc_xml(pmc_id: str, retries: int = 3, delay: float = 0.5) -> O
                 return None
             time.sleep(delay * attempt)
 
+    return None
+
+
+# =========================
+# XML EXTRACTION
+# =========================
 
 def extract_title(root: ET.Element) -> str:
-    # Try article-title
     elem = root.find(".//article-title")
     return safe_text(elem)
 
@@ -143,42 +285,50 @@ def select_case_sections(sections: List[Dict[str, str]]) -> List[Dict[str, str]]
     for sec in sections:
         title = sec["title"]
         text = sec["text"]
-        if SECTION_TITLE_RE.search(title) or SECTION_TITLE_RE.search(text[:500]):
+
+        title_match = SECTION_TITLE_RE.search(title)
+        early_text_match = SECTION_TITLE_RE.search(text[:600])
+        case_start_match = CASE_START_RE.search(text[:600])
+
+        if title_match or early_text_match or case_start_match:
             picked.append(sec)
+
     return picked
 
 
 def extract_case_paragraphs_from_body(body_text: str, min_chars: int = 300) -> List[str]:
-    """
-    Fallback heuristic:
-    Split body into paragraph-ish chunks and keep chunks likely starting with a patient case.
-    """
     if not body_text:
         return []
 
     chunks = re.split(r"(?<=[\.\?!])\s{2,}|\n{2,}", body_text)
     cleaned = []
+
     for chunk in chunks:
         chunk = normalize_text(chunk)
         if len(chunk) < min_chars:
             continue
-        if CASE_START_RE.search(chunk[:300]):
+        if CASE_START_RE.search(chunk[:500]):
             cleaned.append(chunk)
+
     return cleaned
 
 
 def deduplicate_texts(texts: List[str], min_len: int = 200) -> List[str]:
     seen = set()
     results = []
+
     for text in texts:
         text = normalize_text(text)
         if len(text) < min_len:
             continue
-        key = text[:500].lower()
+
+        key = text[:800].lower()
         if key in seen:
             continue
+
         seen.add(key)
         results.append(text)
+
     return results
 
 
@@ -206,7 +356,6 @@ def extract_case_data(xml_text: str) -> Optional[Dict]:
                 "text": sec["text"],
             })
 
-    # Fallback if no clear case section
     if not extracted_cases:
         fallback_cases = extract_case_paragraphs_from_body(body_text)
         for para in fallback_cases:
@@ -216,12 +365,13 @@ def extract_case_data(xml_text: str) -> Optional[Dict]:
                 "text": para,
             })
 
-    # Deduplicate by main text
     deduped_texts = deduplicate_texts([x["text"] for x in extracted_cases])
+
     final_cases = []
     for text in deduped_texts:
         matching_title = ""
         matching_source = "fallback_body"
+
         for item in extracted_cases:
             if normalize_text(item["text"]) == text:
                 matching_title = item["section_title"]
@@ -242,6 +392,10 @@ def extract_case_data(xml_text: str) -> Optional[Dict]:
         "cases": final_cases,
     }
 
+
+# =========================
+# JSONL BUILDING
+# =========================
 
 def build_jsonl_records(pmc_id: str, extracted: Dict, query: str) -> List[Dict]:
     records = []
@@ -265,7 +419,6 @@ def build_jsonl_records(pmc_id: str, extracted: Dict, query: str) -> List[Dict]:
             "source_type": source_type,
             "case_index": idx,
             "raw_case_text": case_text,
-            # Bạn sẽ fill 2 field dưới ở bước chuẩn hóa/gán nhãn
             "instruction": "Hãy tóm tắt bệnh án sau bằng tiếng Việt theo đúng JSON schema.",
             "output": "",
         }
@@ -274,56 +427,96 @@ def build_jsonl_records(pmc_id: str, extracted: Dict, query: str) -> List[Dict]:
     return records
 
 
-def save_jsonl(records: List[Dict], output_path: str) -> None:
-    with open(output_path, "w", encoding="utf-8") as f:
+def append_jsonl(records: List[Dict], output_path: str) -> None:
+    with open(output_path, "a", encoding="utf-8") as f:
         for record in records:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def save_progress(progress_path: str, seen_pmc_ids: set) -> None:
+    with open(progress_path, "w", encoding="utf-8") as f:
+        json.dump(sorted(seen_pmc_ids), f, ensure_ascii=False, indent=2)
+
+
+def load_progress(progress_path: str) -> set:
+    path = Path(progress_path)
+    if not path.exists():
+        return set()
+
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+
+# =========================
+# MAIN
+# =========================
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Collect case reports from PMC via Entrez API.")
-    parser.add_argument("--email", required=True, help="Email for NCBI Entrez")
-    parser.add_argument("--api-key", default="", help="Optional NCBI API key")
-    parser.add_argument("--query", required=True, help='Search query, e.g. "pneumonia case report"')
-    parser.add_argument("--max-results", type=int, default=20, help="Maximum PMC records to search")
-    parser.add_argument("--output", required=True, help="Output JSONL path")
-    parser.add_argument("--fetch-delay", type=float, default=0.5, help="Delay between fetch calls in seconds")
-    args = parser.parse_args()
+    validate_config()
+    setup_entrez()
 
-    Entrez.email = args.email
-    if args.api_key:
-        Entrez.api_key = args.api_key
+    output_path = OUTPUT_PATH
+    progress_path = f"{OUTPUT_PATH}.progress.json"
 
-    print(f"[INFO] Searching PMC for query: {args.query}")
-    pmc_ids = entrez_search_pmc(args.query, args.max_results)
-    print(f"[INFO] Found {len(pmc_ids)} PMC IDs")
+    seen_pmc_ids = load_progress(progress_path)
+    total_records = 0
+    parsed_articles = 0
 
-    all_records = []
-    success = 0
+    print("[INFO] PMC Case Collector started")
+    print(f"[INFO] Number of queries: {len(QUERIES)}")
+    print(f"[INFO] Max results per query: {MAX_RESULTS_PER_QUERY}")
+    print(f"[INFO] Output: {output_path}")
 
-    for i, pmc_id in enumerate(pmc_ids, start=1):
-        print(f"[INFO] ({i}/{len(pmc_ids)}) Fetching PMC {pmc_id}")
-        xml_text = entrez_fetch_pmc_xml(pmc_id, delay=args.fetch_delay)
-        if not xml_text:
+    for query_idx, query in enumerate(QUERIES, start=1):
+        print("=" * 80)
+        print(f"[INFO] Query {query_idx}/{len(QUERIES)}: {query}")
+
+        try:
+            pmc_ids = entrez_search_pmc(query, MAX_RESULTS_PER_QUERY)
+        except Exception as exc:
+            print(f"[WARN] Search failed for query '{query}': {exc}", file=sys.stderr)
             continue
 
-        extracted = extract_case_data(xml_text)
-        if not extracted:
-            print(f"[WARN] Could not parse PMC {pmc_id}", file=sys.stderr)
-            continue
+        print(f"[INFO] Found {len(pmc_ids)} PMC IDs")
 
-        records = build_jsonl_records(pmc_id, extracted, args.query)
-        if not records:
-            print(f"[WARN] No likely case text found in PMC {pmc_id}", file=sys.stderr)
-            continue
+        for i, pmc_id in enumerate(pmc_ids, start=1):
+            if pmc_id in seen_pmc_ids:
+                print(f"[INFO] ({i}/{len(pmc_ids)}) Skip duplicated PMC {pmc_id}")
+                continue
 
-        all_records.extend(records)
-        success += 1
+            print(f"[INFO] ({i}/{len(pmc_ids)}) Fetching PMC {pmc_id}")
+            xml_text = entrez_fetch_pmc_xml(pmc_id)
 
-    save_jsonl(all_records, args.output)
+            seen_pmc_ids.add(pmc_id)
+            save_progress(progress_path, seen_pmc_ids)
 
-    print(f"[DONE] Parsed {success} articles with usable case content")
-    print(f"[DONE] Wrote {len(all_records)} JSONL records to: {args.output}")
+            if not xml_text:
+                continue
+
+            extracted = extract_case_data(xml_text)
+            if not extracted:
+                print(f"[WARN] Could not parse PMC {pmc_id}", file=sys.stderr)
+                continue
+
+            records = build_jsonl_records(pmc_id, extracted, query)
+            if not records:
+                print(f"[WARN] No likely case text found in PMC {pmc_id}", file=sys.stderr)
+                continue
+
+            append_jsonl(records, output_path)
+            total_records += len(records)
+            parsed_articles += 1
+
+            print(f"[OK] PMC {pmc_id}: wrote {len(records)} record(s)")
+
+    print("=" * 80)
+    print(f"[DONE] Parsed articles with usable case content: {parsed_articles}")
+    print(f"[DONE] Wrote JSONL records in this run: {total_records}")
+    print(f"[DONE] Output file: {output_path}")
+    print(f"[DONE] Progress file: {progress_path}")
 
 
 if __name__ == "__main__":

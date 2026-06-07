@@ -1,5 +1,5 @@
 // src/pages/admin/AdminInvoicesPage.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     FiSearch,
     FiFileText,
@@ -49,6 +49,7 @@ function InvoiceStatusBadge({ remainingAmount }) {
 }
 
 export default function AdminInvoicesPage() {
+    const listRequestRef = useRef(0);
     const [items, setItems] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
     const [invoice, setInvoice] = useState(null);
@@ -61,6 +62,8 @@ export default function AdminInvoicesPage() {
     const [err, setErr] = useState("");
 
     const fetchList = async (keyword = "", activeTab = tab) => {
+        const requestId = ++listRequestRef.current;
+
         try {
             setLoadingList(true);
             setErr("");
@@ -73,13 +76,19 @@ export default function AdminInvoicesPage() {
             });
 
             const list = Array.isArray(res) ? res : res?.items || res?.data?.items || [];
-            setItems(list);
+            if (requestId === listRequestRef.current) {
+                setItems(list);
+            }
         } catch (e) {
             console.error("listInvoicesAdmin error:", e);
-            setItems([]);
-            setErr(e?.message || "Không tải được danh sách hóa đơn");
+            if (requestId === listRequestRef.current) {
+                setItems([]);
+                setErr(e?.message || "Không tải được danh sách hóa đơn");
+            }
         } finally {
-            setLoadingList(false);
+            if (requestId === listRequestRef.current) {
+                setLoadingList(false);
+            }
         }
     };
 
@@ -100,11 +109,6 @@ export default function AdminInvoicesPage() {
             setLoadingDetail(false);
         }
     };
-
-    useEffect(() => {
-        fetchList("", "all");
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     useEffect(() => {
         fetchList(q.trim(), tab);
@@ -133,8 +137,8 @@ export default function AdminInvoicesPage() {
     }, [invoice]);
 
     return (
-        <div className="p-6 max-w-6xl mx-auto space-y-4">
-            <div className="flex items-start justify-between gap-3">
+        <div className="mx-auto max-w-6xl space-y-4">
+            <div className="mb-6 flex items-start justify-between gap-3">
                 <div>
                     <div className="text-3xl font-extrabold text-slate-900">Quản lý hóa đơn</div>
                     {/* <div className="mt-1 text-sm text-slate-500">
@@ -215,13 +219,18 @@ export default function AdminInvoicesPage() {
                         />
                     </div>
 
-                    <div className="mt-4">
-                        {loadingList ? (
+                    <div className="relative mt-4 min-h-24">
+                        {loadingList && items.length === 0 ? (
                             <div className="text-sm text-slate-500">Đang tải...</div>
                         ) : filtered.length === 0 ? (
                             <div className="text-sm text-slate-500">Không có hóa đơn.</div>
                         ) : (
-                            <ul className="space-y-2">
+                            <ul
+                                className={cx(
+                                    "space-y-2 transition-opacity duration-150",
+                                    loadingList && "pointer-events-none opacity-60"
+                                )}
+                            >
                                 {filtered.map((r) => {
                                     const mrId = r?.medicalRecordId ?? r?.id;
                                     const patientName =
@@ -275,6 +284,12 @@ export default function AdminInvoicesPage() {
                                 })}
                             </ul>
                         )}
+
+                        {loadingList && items.length > 0 ? (
+                            <div className="absolute right-2 top-2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm ring-1 ring-slate-200">
+                                Đang cập nhật...
+                            </div>
+                        ) : null}
                     </div>
                 </div>
 

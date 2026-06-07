@@ -2,10 +2,32 @@ import OpenAI from "openai";
 import { PrismaClient } from "../../generated/prisma/index.js";
 
 const prisma = new PrismaClient();
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({ 
+  apiKey: process.env.OPENAI_API_KEY,
+  baseURL: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
+ });
 
 function getUserId(req) {
   return req.user?.userId ?? req.user?.id ?? null;
+}
+
+function parseAiJson(outputText) {
+  const raw = String(outputText || "").trim();
+  if (!raw) return {};
+
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = (fenced?.[1] || raw).trim();
+
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(candidate.slice(start, end + 1));
+    }
+    throw new SyntaxError("AI response is not valid JSON");
+  }
 }
 
 export async function suggestDoctorAI(req, res) {
@@ -47,7 +69,7 @@ export async function suggestDoctorAI(req, res) {
     };
 
     const prompt = `
-Bạn là chatbot điều hướng khám bệnh trong phòng khám.
+Bạn là chatbot điều hướng khám bệnh trong bệnh viện.
 Nhiệm vụ: từ tin nhắn bệnh nhân, chọn "specialtyId" phù hợp NHẤT trong danh sách cung cấp.
 - Nếu không đủ thông tin, trả specialtyId=null và hỏi tối đa 3 câu hỏi ngắn.
 - Không chẩn đoán chắc chắn, chỉ gợi ý chuyên khoa và mức độ khẩn cấp.
@@ -60,7 +82,7 @@ Tin nhắn bệnh nhân: """${message}"""
 `.trim();
 
     const ai = await openai.responses.create({
-        model: "gpt-5-nano",
+        model: "gpt-5.4-mini",
         input: prompt,
         text: {
             format: {
@@ -73,14 +95,19 @@ Tin nhắn bệnh nhân: """${message}"""
                 specialtyId: { type: ["integer", "null"] },
                 confidence: { type: "number", minimum: 0, maximum: 1 },
                 reply: { type: "string" },
+                followUpQuestions: {
+                    type: "array",
+                    items: { type: "string" },
+                    maxItems: 3,
                 },
-                required: ["specialtyId", "confidence", "reply"],
+                },
+                required: ["specialtyId", "confidence", "reply", "followUpQuestions"],
             },
             },
         },
         });
 
-    const parsed = JSON.parse(ai.output_text || "{}");
+    const parsed = parseAiJson(ai.output_text);
 
     const specialtyId =
       typeof parsed.specialtyId === "number" ? parsed.specialtyId : null;
@@ -132,7 +159,7 @@ Tin nhắn bệnh nhân: """${message}"""
         specialtyId,
         confidence: parsed.confidence,
         reply: parsed.reply,
-        followUpQuestions: parsed.followUpQuestions,
+        followUpQuestions: Array.isArray(parsed.followUpQuestions) ? parsed.followUpQuestions : [],
         doctors: mapped,
       },
     });

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
+import { confirmAction } from "../../utils/uiFeedback";
 
 const DEGREE_SHORT_VI = {
   BS: "BS.",
@@ -44,7 +45,12 @@ export default function DoctorTable() {
   }, []);
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Bạn có chắc muốn xoá bác sĩ này?")) return;
+    const confirmed = await confirmAction({
+      title: "Xóa bác sĩ",
+      message: "Bạn có chắc muốn xóa bác sĩ này?",
+      confirmText: "Xóa bác sĩ",
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/doctors/${id}`);
       setDoctors((prev) => prev.filter((d) => d.id !== id));
@@ -88,7 +94,7 @@ export default function DoctorTable() {
                 <th className="px-4 py-2 font-medium">Họ tên</th>
                 <th className="px-4 py-2 font-medium">Email</th>
                 <th className="px-4 py-2 font-medium">Chuyên khoa</th>
-                <th className="px-4 py-2 font-medium">Phòng khám</th>
+                <th className="px-4 py-2 font-medium">Bệnh viện</th>
                 <th className="px-4 py-2 font-medium">SĐT</th>
                 <th className="px-4 py-2 font-medium text-right">Thao tác</th>
               </tr>

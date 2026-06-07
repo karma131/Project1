@@ -87,10 +87,10 @@ export default function PatientMedicalRecords() {
     const hasInvoice = useMemo(() => Boolean(invoice && invoice.medicalRecordId), [invoice]);
 
     return (
-        <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-2xl font-semibold text-slate-800">Hồ sơ khám</p>
-                <p className="text-sm text-slate-500">Danh sách bệnh án của bạn</p>
+        <div className="mx-auto max-w-6xl space-y-4">
+            <div className="mb-6">
+                <h1 className="text-3xl font-extrabold text-slate-900">Hồ sơ khám</h1>
+                <p className="mt-1 text-sm text-slate-500">Danh sách bệnh án của bạn.</p>
             </div>
 
             {error ? (

@@ -43,6 +43,8 @@ export async function getPatients(req, res) {
       id: p.id,
       fullName: p.user.fullName,
       email: p.user.email,
+      avatar: p.user.avatar,
+      avatarUrl: p.user.avatar,
       gender: p.gender,
       phone: p.user.phone,
       dob: p.dob, 

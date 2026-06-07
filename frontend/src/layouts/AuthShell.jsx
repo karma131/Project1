@@ -5,11 +5,11 @@ import AuthLayout from "./AuthLayout";
 const META = {
   "/login": {
     title: "Chào mừng quay lại",
-    subtitle: "Đăng nhập để tiếp tục trải nghiệm các dịch vụ của Anna Clinic.",
+    subtitle: "Đăng nhập để tiếp tục trải nghiệm các dịch vụ của Anna Hospital.",
   },
   "/register": {
     title: "Tạo tài khoản",
-    subtitle: "Đăng ký để bắt đầu trải nghiệm dịch vụ tại Anna Clinic.",
+    subtitle: "Đăng ký để bắt đầu trải nghiệm dịch vụ tại Anna Hospital.",
   },
 };
 
@@ -19,7 +19,7 @@ export default function AuthShell() {
 
   return (
     <AuthLayout
-      brandName="Anna Clinic"
+      brandName="Anna Hospital"
       brandDesc="Chăm sóc sức khỏe dễ dàng hơn mỗi ngày"
       logoText="A"
       overlayClass="bg-black/30"

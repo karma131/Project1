@@ -160,9 +160,9 @@ async function main() {
     const END_DAY = 20;      // ✅ để chắc chắn là quá khứ so với 21/01/2026
     const hourOptions = [8, 9, 10, 11, 13, 14, 15, 16];
 
-    // Clinic: lấy clinic đầu tiên (hoặc đổi logic theo hệ của bạn)
+    // Hospital: lấy cơ sở đầu tiên (hoặc đổi logic theo hệ của bạn)
     const clinic = await prisma.clinic.findFirst({ select: { id: true } });
-    if (!clinic) throw new Error("No clinic found. Please seed clinic first.");
+    if (!clinic) throw new Error("No hospital found. Please seed hospital first.");
 
     const doctors = await prisma.doctor.findMany({ select: { id: true, specialtyId: true } });
     if (!doctors.length) throw new Error("No doctors found. Please seed doctors first.");

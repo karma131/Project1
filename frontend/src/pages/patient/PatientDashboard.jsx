@@ -64,7 +64,11 @@ export default function PatientDashboard() {
     const completedValue = loading ? "..." : summary.completedCount;
 
     return (
-        <div className="max-w-6xl mx-auto p-4 md:p-6">
+        <div className="mx-auto max-w-6xl">
+            <div className="mb-6">
+                <h1 className="text-3xl font-extrabold text-slate-900">Tổng quan</h1>
+                <p className="mt-1 text-sm text-slate-500">Tổng quan dành cho bệnh nhân.</p>
+            </div>
             <div className="rounded-[28px] border border-slate-200 shadow-sm overflow-hidden bg-white">
                 <div className="relative">
                     <div className="absolute inset-0 bg-gradient-to-r from-sky-50 via-white to-violet-50 pointer-events-none" />
@@ -73,15 +77,6 @@ export default function PatientDashboard() {
 
                     <div className="relative p-5 md:p-6">
                         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-                            <div>
-                                <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900">
-                                    Dashboard
-                                </h1>
-                                <p className="mt-1 text-sm text-slate-600">
-                                    Tổng quan dành cho bệnh nhân
-                                </p>
-                            </div>
-
                             <div className="inline-flex items-center gap-2 rounded-full bg-white/70 text-slate-700 border border-slate-200 px-3 py-2 shadow-sm">
                                 <FiActivity className="text-slate-400" />
                                 <span className="text-xs font-semibold">

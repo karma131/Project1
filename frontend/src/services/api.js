@@ -13,4 +13,22 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error?.response?.status === 401) {
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("user");
+      window.dispatchEvent(new Event("user:updated"));
+
+      if (window.location.pathname !== "/login") {
+        const next = `${window.location.pathname}${window.location.search}`;
+        window.location.href = `/login?next=${encodeURIComponent(next)}`;
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 export default api;

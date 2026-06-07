@@ -5,7 +5,7 @@ export default function ScheduleManagementPage() {
     <div className="max-w-6xl mx-auto">
       {/* Tiêu đề */}
       <div className="mb-6">
-        <h1 className="text-3xl font-semibold text-slate-900">
+        <h1 className="text-3xl font-extrabold text-slate-900">
           Quản lý lịch hẹn
         </h1>
         <p className="mt-1 text-sm text-slate-500">

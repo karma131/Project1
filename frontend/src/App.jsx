@@ -32,7 +32,11 @@ import AdminPaymentsPage from "./pages/admin/AdminPaymentsPage";
 import PatientInvoicesPage from "./pages/patient/PatientInvoicesPage";
 import AdminServices from "./pages/admin/AdminServices";
 import AdminInvoicesPage from "./pages/admin/AdminInvoicesPage";
+import AdminReportsDashboard from "./pages/admin/AdminReportsDashboard";
 import AuthShell from "./layouts/AuthShell";
+import HospitalManagementPage from "./pages/admin/HospitalManagementPage";
+import AdmissionsPage from "./pages/admin/AdmissionsPage";
+import StaffLayout from "./layouts/StaffLayout";
 export default function App() {
   return (
     <BrowserRouter>
@@ -44,6 +48,8 @@ export default function App() {
         </Route>
         {/* Admin */}
         <Route path="/admin/*" element={<ProtectedRoute role="ADMIN"><AdminDashboard /></ProtectedRoute>}>
+          <Route index element={<Navigate to="reports" replace />} />
+          <Route path="reports" element={<AdminReportsDashboard />} />
           <Route path="users" element={<UserManagementPage />} />
           <Route path="schedules" element={<ScheduleManagementPage />} />
           <Route path="doctors/new" element={<DoctorCreatePage />} />
@@ -53,6 +59,14 @@ export default function App() {
           <Route path="payments" element={<AdminPaymentsPage />} />
           <Route path="services" element={<AdminServices />} />
           <Route path="invoices" element={<AdminInvoicesPage />} />
+          <Route path="hospital" element={<HospitalManagementPage />} />
+          <Route path="admissions" element={<AdmissionsPage />} />
+        </Route>
+        {/* Staff */}
+        <Route path="/staff/*" element={<ProtectedRoute role="STAFF"><StaffLayout /></ProtectedRoute>}>
+          <Route index element={<Navigate to="admissions" replace />} />
+          <Route path="admissions" element={<AdmissionsPage />} />
+          <Route path="beds" element={<HospitalManagementPage />} />
         </Route>
         {/* Doctor */}
         <Route path="/doctor/*" element={<ProtectedRoute role="DOCTOR"><DoctorLayout /></ProtectedRoute>}>

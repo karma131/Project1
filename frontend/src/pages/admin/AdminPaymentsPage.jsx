@@ -4,8 +4,8 @@ import {
     FiSearch,
     FiChevronLeft,
     FiChevronRight,
-    FiCheckCircle,
-    FiXCircle,
+    FiCheck,
+    FiX,
 } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -14,6 +14,7 @@ import {
     approvePayment,
     rejectPayment,
 } from "../../services/adminApi";
+import { confirmAction } from "../../utils/uiFeedback";
 
 function Badge({ status }) {
     const s = String(status || "").toUpperCase();
@@ -39,7 +40,7 @@ function Badge({ status }) {
             </span>
         );
     }
-    if (s === "CANCELLED") {
+    if (s === "CANCELLED" || s === "CANCELED") {
         return (
             <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-700 text-xs font-medium px-3 py-1">
                 Hủy
@@ -61,14 +62,14 @@ function ActionButton({
   ...props
 }) {
   const base =
-    "inline-flex items-center justify-center h-7 w-7 rounded-md " +
-    "text-[13px] font-semibold transition active:scale-[0.95] " +
+    "inline-flex h-10 w-10 items-center justify-center rounded-xl " +
+    "text-xl transition-colors active:scale-[0.95] " +
     "disabled:opacity-60 disabled:cursor-not-allowed";
 
   const styles =
     variant === "approve"
-      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-      : "bg-rose-600 text-white hover:bg-rose-700";
+      ? "bg-emerald-50 text-emerald-500 hover:bg-emerald-100"
+      : "bg-rose-50 text-rose-500 hover:bg-rose-100";
 
   return (
     <button {...props} className={[base, styles, className].join(" ")}>
@@ -166,7 +167,13 @@ export default function AdminPaymentsPage() {
     }, [filtered, currentPage, pageSize]);
 
     const onApprove = async (id) => {
-        if (!window.confirm("Duyệt thanh toán này?")) return;
+        const confirmed = await confirmAction({
+            title: "Duyệt thanh toán",
+            message: "Xác nhận khoản thanh toán này đã hợp lệ?",
+            confirmText: "Duyệt thanh toán",
+            tone: "primary",
+        });
+        if (!confirmed) return;
 
         try {
             await approvePayment(id);
@@ -177,7 +184,12 @@ export default function AdminPaymentsPage() {
     };
 
     const onReject = async (id) => {
-        if (!window.confirm("Từ chối thanh toán này?")) return;
+        const confirmed = await confirmAction({
+            title: "Từ chối thanh toán",
+            message: "Bạn có chắc muốn từ chối khoản thanh toán này?",
+            confirmText: "Từ chối",
+        });
+        if (!confirmed) return;
 
         try {
             await rejectPayment(id);
@@ -190,7 +202,7 @@ export default function AdminPaymentsPage() {
     return (
         <div className="max-w-6xl mx-auto">
             <div className="mb-6">
-                <h1 className="text-3xl font-semibold text-slate-900">
+                <h1 className="text-3xl font-extrabold text-slate-900">
                     Quản lý thanh toán
                 </h1>
                 <p className="mt-1 text-sm text-slate-500"></p>
@@ -257,9 +269,9 @@ export default function AdminPaymentsPage() {
                                 className="w-full md:w-52 rounded-xl border border-slate-200 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-500"
                             >
                                 <option value="Tất cả">Tất cả</option>
-                                <option value="SUCCESS">SUCCESS</option>
-                                <option value="FAILED">FAILED</option>
-                                <option value="CANCELLED">CANCELLED</option>
+                                <option value="SUCCESS">Thành công</option>
+                                <option value="FAILED">Từ chối</option>
+                                <option value="CANCELLED">Đã hủy</option>
                             </select>
                         ) : null}
                     </div>
@@ -355,14 +367,14 @@ export default function AdminPaymentsPage() {
                                                           variant="approve"
                                                           onClick={() => onApprove(p.id)}
                                                         >
-                                                          ✓
+                                                          <FiCheck strokeWidth={2.5} />
                                                         </ActionButton>
 
                                                         <ActionButton
                                                           variant="reject"
                                                           onClick={() => onReject(p.id)}
                                                         >
-                                                          ✕
+                                                          <FiX strokeWidth={2.5} />
                                                         </ActionButton>
                                                       </div>
 

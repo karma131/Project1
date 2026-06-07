@@ -9,9 +9,14 @@ const appointmentStatusLabel = (status) => {
     const s = String(status || "").toUpperCase();
     const map = {
         PENDING: "Chờ xác nhận",
+        SCHEDULED: "Đã lên lịch",
         CONFIRMED: "Đã xác nhận",
+        CHECKED_IN: "Đã tiếp nhận",
+        "CHECKED-IN": "Đã tiếp nhận",
         COMPLETED: "Hoàn thành",
         NO_SHOW: "Không đến",
+        CANCELLED: "Đã hủy",
+        CANCELED: "Đã hủy",
         CANCELLED_BY_PATIENT: "Bệnh nhân hủy",
         CANCELLED_BY_DOCTOR: "Bác sĩ hủy",
     };
@@ -122,7 +127,7 @@ export default function DoctorMedicalRecords() {
     };
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4">
             {/* Header (search replaces create button) */}
             <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div>

@@ -15,10 +15,27 @@ function statusMeta(raw) {
                 label: "Đã xác nhận",
                 badge: "bg-sky-50 text-sky-700 border-sky-200",
             };
+        case "SCHEDULED":
+            return {
+                label: "Đã lên lịch",
+                badge: "bg-sky-50 text-sky-700 border-sky-200",
+            };
+        case "CHECKED_IN":
+        case "CHECKED-IN":
+            return {
+                label: "Đã tiếp nhận",
+                badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+            };
         case "COMPLETED":
             return {
                 label: "Hoàn thành",
                 badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+            };
+        case "CANCELLED":
+        case "CANCELED":
+            return {
+                label: "Đã hủy",
+                badge: "bg-rose-50 text-rose-700 border-rose-200",
             };
         case "CANCELLED_BY_DOCTOR":
             return {

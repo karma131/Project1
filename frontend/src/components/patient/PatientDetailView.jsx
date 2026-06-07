@@ -13,6 +13,7 @@ import {
     FiSearch,
     FiShield,
     FiUser,
+    FiCamera,
 } from "react-icons/fi";
 
 const BASE_TABS = [
@@ -68,6 +69,31 @@ function appointmentStatusLabel(status) {
         CANCELED: "Đã hủy",
         CANCELLED_BY_PATIENT: "Bệnh nhân hủy",
         CANCELLED_BY_DOCTOR: "Bác sĩ hủy",
+    };
+    return map[value] || value || "-";
+}
+
+function paymentMethodLabel(method) {
+    const value = String(method || "").toUpperCase();
+    const map = {
+        CASH: "Tiền mặt",
+        TRANSFER: "Chuyển khoản",
+        CARD: "Thẻ ngân hàng",
+        E_WALLET: "Ví điện tử",
+        OTHER: "Khác",
+    };
+    return map[value] || value || "-";
+}
+
+function paymentStatusLabel(status) {
+    const value = String(status || "").toUpperCase();
+    const map = {
+        PENDING: "Chờ duyệt",
+        SUCCESS: "Thành công",
+        FAILED: "Thất bại",
+        REFUNDED: "Đã hoàn tiền",
+        CANCELLED: "Đã hủy",
+        CANCELED: "Đã hủy",
     };
     return map[value] || value || "-";
 }
@@ -194,8 +220,10 @@ export default function PatientDetailView({
     paymentsLoading = false,
     canEdit = false,
     saving = false,
+    avatarSaving = false,
     onBack,
     onSave,
+    onAvatarChange,
 }) {
     const [activeTab, setActiveTab] = useState(defaultTab);
     const [search, setSearch] = useState("");
@@ -215,6 +243,7 @@ export default function PatientDetailView({
     const address = patient?.address || "-";
     const insuranceCode = patient?.insuranceCode || "-";
     const note = patient?.note || "";
+    const avatarUrl = user?.avatarUrl || user?.avatar || patient?.avatarUrl || patient?.avatar || "";
 
     useEffect(() => {
         setSelectedRecordId(records?.[0]?.id ?? null);
@@ -308,7 +337,7 @@ export default function PatientDetailView({
     }
 
     return (
-        <div className="mx-auto max-w-6xl p-4 md:p-6">
+        <div className={mode === "patient" ? "mx-auto max-w-6xl" : "mx-auto max-w-6xl p-4 md:p-6"}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     {onBack ? (
@@ -317,10 +346,19 @@ export default function PatientDetailView({
                             Quay lại
                         </button>
                     ) : null}
-                    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        {mode === "patient" ? "Hồ sơ của tôi" : "Hồ sơ bệnh nhân"}
-                    </p>
-                    <h1 className="mt-1 text-2xl font-semibold text-slate-950 md:text-3xl">{fullName}</h1>
+                    {mode === "patient" ? (
+                        <>
+                            <h1 className="text-3xl font-extrabold text-slate-900">Hồ sơ cá nhân</h1>
+                            <p className="mt-1 text-sm text-slate-500">{fullName}</p>
+                        </>
+                    ) : (
+                        <>
+                            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Hồ sơ bệnh nhân
+                            </p>
+                            <h1 className="mt-1 text-2xl font-semibold text-slate-950 md:text-3xl">{fullName}</h1>
+                        </>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
@@ -337,8 +375,26 @@ export default function PatientDetailView({
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex min-w-0 items-start gap-4">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-xl font-semibold text-slate-800">
-                            {getInitials(fullName)}
+                        <div className="relative shrink-0">
+                            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-xl font-semibold text-slate-800">
+                                {avatarUrl ? (
+                                    <img src={avatarUrl} alt={fullName} className="h-full w-full object-cover" />
+                                ) : (
+                                    getInitials(fullName)
+                                )}
+                            </div>
+                            {onAvatarChange ? (
+                                <label className="absolute -bottom-2 -right-2 grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-white bg-slate-950 text-white shadow-md transition hover:bg-slate-800">
+                                    <FiCamera className="h-4 w-4" />
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="sr-only"
+                                        disabled={avatarSaving}
+                                        onChange={onAvatarChange}
+                                    />
+                                </label>
+                            ) : null}
                         </div>
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -548,8 +604,8 @@ export default function PatientDetailView({
                                             <tr key={payment.id} className="hover:bg-slate-50">
                                                 <td className="px-4 py-3 text-slate-700">{formatDateTime(payment.createdAt || payment.paidAt)}</td>
                                                 <td className="px-4 py-3 text-right font-semibold text-slate-950">{money(payment.amount)}</td>
-                                                <td className="px-4 py-3 text-slate-700">{payment.method || "-"}</td>
-                                                <td className="px-4 py-3 text-slate-700">{payment.status || "-"}</td>
+                                                <td className="px-4 py-3 text-slate-700">{paymentMethodLabel(payment.method)}</td>
+                                                <td className="px-4 py-3 text-slate-700">{paymentStatusLabel(payment.status)}</td>
                                                 <td className="px-4 py-3 text-right">
                                                     {payment.billUrl ? (
                                                         <a className="text-sm font-medium text-slate-950 underline-offset-4 hover:underline" href={payment.billUrl} target="_blank" rel="noreferrer">

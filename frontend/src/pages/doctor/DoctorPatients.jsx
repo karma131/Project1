@@ -58,7 +58,7 @@ export default function DoctorPatients() {
         <div className="max-w-6xl mx-auto">
             {/* Title */}
             <div className="mb-6">
-                <h1 className="text-3xl font-semibold text-slate-900">Bệnh nhân</h1>
+                <h1 className="text-3xl font-extrabold text-slate-900">Bệnh nhân</h1>
                 <p className="mt-1 text-sm text-slate-500">
                     Danh sách bệnh nhân bác sĩ đang theo dõi.
                 </p>

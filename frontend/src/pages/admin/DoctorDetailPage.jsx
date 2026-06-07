@@ -16,6 +16,7 @@ import {
 } from "react-icons/fi";
 import api from "../../services/api";
 import { getDoctorAvatarById, formatDoctorNameWithDegree } from "../../utils/doctorUi";
+import { confirmAction } from "../../utils/uiFeedback";
 const dayLabel = (d) => {
     const map = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
     return map[d] ?? `D${d}`;
@@ -24,9 +25,14 @@ const dayLabel = (d) => {
 const statusLabel = (s) => {
     const map = {
         PENDING: "Chờ xác nhận",
+        SCHEDULED: "Đã lên lịch",
         CONFIRMED: "Đã xác nhận",
+        CHECKED_IN: "Đã tiếp nhận",
+        "CHECKED-IN": "Đã tiếp nhận",
         COMPLETED: "Hoàn thành",
         NO_SHOW: "Không đến",
+        CANCELLED: "Đã hủy",
+        CANCELED: "Đã hủy",
         CANCELLED_BY_PATIENT: "Bệnh nhân hủy",
         CANCELLED_BY_DOCTOR: "Bác sĩ hủy",
     };
@@ -44,6 +50,8 @@ const statusPillClass = (s) => {
             return `${base} bg-amber-50 text-amber-800 border-amber-200`;
         case "CANCELLED_BY_PATIENT":
         case "CANCELLED_BY_DOCTOR":
+        case "CANCELLED":
+        case "CANCELED":
             return `${base} bg-rose-50 text-rose-700 border-rose-200`;
         case "NO_SHOW":
             return `${base} bg-slate-50 text-slate-700 border-slate-200`;
@@ -140,7 +148,11 @@ export default function DoctorDetailPage() {
         }
     };
     const deleteWorkingSlot = async (slotId) => {
-        const okConfirm = window.confirm("Xóa khung giờ này?");
+        const okConfirm = await confirmAction({
+            title: "Xóa khung giờ",
+            message: "Bạn có chắc muốn xóa khung giờ làm việc này?",
+            confirmText: "Xóa khung giờ",
+        });
         if (!okConfirm) return;
 
         try {
@@ -523,11 +535,11 @@ export default function DoctorDetailPage() {
 
                                     {clinics.length > 0 ? (
                                         <Select
-                                            label="Phòng khám"
+                                            label="Bệnh viện"
                                             value={form?.clinicId || ""}
                                             onChange={(e) => setForm((prev) => ({ ...prev, clinicId: e.target.value }))}
                                         >
-                                            <option value="">— Chọn phòng khám —</option>
+                                            <option value="">— Chọn bệnh viện —</option>
                                             {clinics.map((c) => (
                                                 <option key={c.id} value={String(c.id)}>
                                                     {c.name}
@@ -536,7 +548,7 @@ export default function DoctorDetailPage() {
                                         </Select>
                                     ) : (
                                         <Input
-                                            label="Clinic ID"
+                                            label="Hospital ID"
                                             value={form?.clinicId || ""}
                                             onChange={(e) => setForm((prev) => ({ ...prev, clinicId: e.target.value }))}
                                             placeholder="Nhập clinicId (vd: 2)"
@@ -590,7 +602,7 @@ export default function DoctorDetailPage() {
 
                         {/* Clinic */}
                         <div className="bg-white rounded-3xl border border-slate-200 p-6 lg:col-span-2">
-                            <h2 className="font-semibold text-slate-900 mb-4">Phòng khám</h2>
+                            <h2 className="font-semibold text-slate-900 mb-4">Bệnh viện</h2>
                             {clinic ? (
                                 <div className="space-y-2 text-sm">
                                     <div className="font-medium text-slate-900">{clinic.name}</div>
@@ -604,7 +616,7 @@ export default function DoctorDetailPage() {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="text-sm text-slate-500">Chưa gán phòng khám</div>
+                                <div className="text-sm text-slate-500">Chưa gán bệnh viện</div>
                             )}
                         </div>
 

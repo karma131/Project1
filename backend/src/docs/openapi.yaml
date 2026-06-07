@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Clinic Booking API
+  title: Hospital Booking API
   version: 1.0.0
 
 servers:
@@ -331,7 +331,7 @@ paths:
 
   /appointments/{id}/confirm:
     post:
-      summary: Bác sĩ/Phòng khám xác nhận lịch
+      summary: Bác sĩ/Bệnh viện xác nhận lịch
       security: [ { BearerAuth: [] } ]
       parameters:
         - in: path
@@ -510,14 +510,14 @@ paths:
 
   /admin/clinics:
     get:
-      summary: Danh sách phòng khám
+      summary: Danh sách bệnh viện
       security: [ { BearerAuth: [] } ]
       responses:
         '200':
           description: OK
 
     post:
-      summary: Tạo phòng khám
+      summary: Tạo bệnh viện
       security: [ { BearerAuth: [] } ]
       requestBody:
         required: true
@@ -551,7 +551,7 @@ paths:
 
   /admin/statistics/overview:
     get:
-      summary: Thống kê tổng quan phòng khám + dashboard real-time
+      summary: Thống kê tổng quan bệnh viện + dashboard real-time
       security: [ { BearerAuth: [] } ]
       responses:
         '200':

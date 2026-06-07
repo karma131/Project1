@@ -24,6 +24,8 @@ export async function getDoctors(req,res){
         fullName: d.user.fullName,
         email: d.user.email,
         phone: d.user.phone,
+        avatar: d.user.avatar,
+        avatarUrl: d.user.avatar,
         specialty: d.specialty?.name || null,
         clinic: d.clinic?.name || null,
         experienceYears: d.experienceYears,
@@ -138,6 +140,8 @@ export async function getDoctorById(req, res) {
                 fullName: doctor.user.fullName,
                 email: doctor.user.email,
                 phone: doctor.user.phone,
+                avatar: doctor.user.avatar,
+                avatarUrl: doctor.user.avatar,
                 status: doctor.user.status,
             },
 

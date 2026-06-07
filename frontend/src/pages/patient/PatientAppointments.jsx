@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { FiCalendar, FiChevronLeft, FiChevronRight, FiList, FiSearch } from "react-icons/fi";
 import { cancelAppointment, getMyAppointments } from "../../services/patientApi";
 import { formatDoctorNameWithDegree } from "../../utils/doctorUi";
+import { confirmAction } from "../../utils/uiFeedback";
 
 import { Calendar, dateFnsLocalizer } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -37,7 +38,11 @@ function StatusBadge({ status }) {
         PENDING: { label: "Đang chờ", cls: "bg-amber-50 text-amber-700 ring-amber-200" },
         SCHEDULED: { label: "Đang chờ", cls: "bg-amber-50 text-amber-700 ring-amber-200" },
         CONFIRMED: { label: "Đã xác nhận", cls: "bg-blue-50 text-blue-700 ring-blue-200" },
+        CHECKED_IN: { label: "Đã tiếp nhận", cls: "bg-indigo-50 text-indigo-700 ring-indigo-200" },
+        "CHECKED-IN": { label: "Đã tiếp nhận", cls: "bg-indigo-50 text-indigo-700 ring-indigo-200" },
         COMPLETED: { label: "Hoàn thành", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+        CANCELLED: { label: "Đã hủy", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
+        CANCELED: { label: "Đã hủy", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
         CANCELLED_BY_DOCTOR: { label: "Bác sĩ hủy", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
         CANCELLED_BY_PATIENT: { label: "Bạn hủy", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
         NO_SHOW: { label: "Vắng mặt", cls: "bg-slate-50 text-slate-700 ring-slate-200" },
@@ -332,7 +337,11 @@ export default function PatientAppointments() {
     const canCancel = (a) => ["PENDING", "SCHEDULED", "CONFIRMED"].includes(a?.status);
 
     const onCancel = async (id) => {
-        const ok = window.confirm("Bạn chắc chắn muốn hủy lịch hẹn này?");
+        const ok = await confirmAction({
+            title: "Hủy lịch hẹn",
+            message: "Bạn chắc chắn muốn hủy lịch hẹn này?",
+            confirmText: "Hủy lịch hẹn",
+        });
         if (!ok) return;
 
         try {
@@ -398,7 +407,12 @@ export default function PatientAppointments() {
     );
 
     return (
-        <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-sky-50 via-white to-pink-50 shadow-[0_18px_45px_rgba(15,23,42,0.08)] overflow-hidden">
+        <div className="mx-auto max-w-6xl">
+            <div className="mb-6">
+                <h1 className="text-3xl font-extrabold text-slate-900">Lịch hẹn</h1>
+                <p className="mt-1 text-sm text-slate-500">Quản lý và theo dõi lịch khám của bạn.</p>
+            </div>
+            <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-sky-50 via-white to-pink-50 shadow-[0_18px_45px_rgba(15,23,42,0.08)] overflow-hidden">
             {/* TOP BAR */}
             <div className="px-5 py-4 border-b border-slate-200/70 flex flex-wrap gap-4 items-center justify-between backdrop-blur-sm bg-white/60">
                 <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -637,6 +651,7 @@ export default function PatientAppointments() {
                 onCancel={onCancel}
                 canceling={cancelingId === selectedAppt?.id}
             />
+            </div>
         </div>
     );
 }

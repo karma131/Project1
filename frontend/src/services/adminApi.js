@@ -32,6 +32,18 @@ export function fetchPatients(params) {
   return api.get("/patients", { params });
 }
 
+export function fetchStaff(params) {
+  return api.get("/staff", { params });
+}
+
+export function createStaff(payload) {
+  return api.post("/staff", payload);
+}
+
+export function updateStaff(id, payload) {
+  return api.patch(`/staff/${id}`, payload);
+}
+
 export function fetchSpecialties() {
   return api.get("/specialties");
 }
@@ -75,4 +87,61 @@ export async function adminUpdateService(id, payload) {
 export async function adminDeleteService(id) {
     const res = await api.delete(`/services/${id}`);
     return res.data;
+}
+
+function asListPayload(resData) {
+    const root = unwrap(resData);
+    if (Array.isArray(root)) return root;
+    if (Array.isArray(root?.items)) return root.items;
+    if (Array.isArray(root?.data)) return root.data;
+    return [];
+}
+
+export async function fetchAppointments(params = {}) {
+    const res = await api.get("/appointments", {
+        params: { page: 1, limit: 240, ...params },
+    });
+    return {
+        items: asListPayload(res.data),
+        raw: res.data,
+    };
+}
+
+export async function fetchAdminReportOverview() {
+    try {
+        const res = await api.get("/reports/overview");
+        return unwrap(res.data);
+    } catch (error) {
+        const [doctorsRes, patientsRes, appointmentsRes, history, pending] = await Promise.all([
+            fetchDoctors(),
+            fetchPatients(),
+            fetchAppointments(),
+            getPaymentHistory().catch(() => []),
+            getPendingPayments().catch(() => []),
+        ]);
+
+        const doctors = doctorsRes.data?.data || [];
+        const patients = patientsRes.data?.data || [];
+        const appointments = appointmentsRes.items || [];
+        const payments = [...history, ...pending];
+        const paidPayments = payments.filter((item) => String(item.status).toUpperCase() === "SUCCESS");
+        const revenue = paidPayments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+        return {
+            source: "fallback",
+            totals: {
+                doctors: doctors.length,
+                patients: patients.length,
+                appointments: appointments.length,
+                completedAppointments: appointments.filter((item) => String(item.status).toUpperCase() === "COMPLETED").length,
+                pendingAppointments: appointments.filter((item) => String(item.status).toUpperCase() === "PENDING").length,
+                revenue,
+                pendingPayments: pending.length,
+            },
+            doctors,
+            patients,
+            appointments,
+            payments,
+        };
+    }
 }

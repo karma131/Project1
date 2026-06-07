@@ -47,10 +47,11 @@ export default function DoctorFeedback() {
     }, [rows, star, q]);
 
     return (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <Typography variant="h5" fontWeight={900}>
-                Feedback
-            </Typography>
+        <Box className="mx-auto w-full max-w-6xl" sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <div className="mb-2">
+                <h1 className="text-3xl font-extrabold text-slate-900">Phản hồi</h1>
+                <p className="mt-1 text-sm text-slate-500">Theo dõi đánh giá của bệnh nhân.</p>
+            </div>
 
             <RatingSummary items={rows} />
 

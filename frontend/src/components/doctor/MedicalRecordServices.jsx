@@ -5,6 +5,7 @@ import {
   removeMedicalRecordService,
 } from "../../services/doctorApi";
 import ServiceSelect from "./ServiceSelect";
+import { confirmAction } from "../../utils/uiFeedback";
 
 export default function MedicalRecordServices({
   medicalRecordId,
@@ -81,7 +82,12 @@ export default function MedicalRecordServices({
   };
 
   const remove = async (sid) => {
-    if (!window.confirm("Xóa dịch vụ này?")) return;
+    const confirmed = await confirmAction({
+      title: "Xóa dịch vụ",
+      message: "Dịch vụ này sẽ được gỡ khỏi bệnh án.",
+      confirmText: "Xóa dịch vụ",
+    });
+    if (!confirmed) return;
 
     if (isDraft) {
       const next = (draftItems || []).filter(

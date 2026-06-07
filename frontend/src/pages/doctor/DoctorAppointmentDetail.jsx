@@ -31,6 +31,7 @@ import {
     upsertMedicalRecordByAppointment,
     addMedicalRecordService,
 } from "../../services/doctorApi";
+import { confirmAction } from "../../utils/uiFeedback";
 
 /* =========================
    Utils
@@ -58,9 +59,11 @@ function toDatetimeLocalValue(dt) {
 function statusLabel(s) {
     const x = String(s || "").toUpperCase();
     if (x === "PENDING") return "Chờ xác nhận";
+    if (x === "SCHEDULED") return "Đã lên lịch";
     if (x === "CONFIRMED") return "Đã xác nhận";
     if (x === "CHECKED_IN" || x === "CHECKED-IN") return "Đã check-in";
     if (x === "COMPLETED") return "Đã khám";
+    if (x === "CANCELLED" || x === "CANCELED") return "Đã hủy";
     if (x === "CANCELLED_BY_DOCTOR") return "BS hủy";
     if (x === "CANCELLED_BY_PATIENT") return "BN hủy";
     if (x === "NO_SHOW") return "Không đến";
@@ -77,7 +80,7 @@ function statusBadgeClass(s) {
     if (x === "COMPLETED") {
         return "bg-emerald-50 text-emerald-700 border-emerald-200";
     }
-    if (x.includes("CANCELLED")) {
+    if (x.includes("CANCELLED") || x === "CANCELED") {
         return "bg-rose-50 text-rose-700 border-rose-200";
     }
     if (x === "NO_SHOW") {
@@ -112,7 +115,6 @@ export default function DoctorAppointmentDetail() {
 
     const [followUpDraft, setFollowUpDraft] = useState({
         scheduledAt: "",
-        durationMinutes: "",
         reason: "Tái khám",
         clinicId: "",
     });
@@ -220,7 +222,6 @@ export default function DoctorAppointmentDetail() {
                 patientProfileId: patientProfileId,
                 clinicId: followUpDraft.clinicId ? Number(followUpDraft.clinicId) : null,
                 scheduledAt: dt.toISOString(),
-                durationMinutes: followUpDraft.durationMinutes ? Number(followUpDraft.durationMinutes) : null,
                 reason: followUpDraft.reason?.trim() || "Tái khám",
                 ...(reuseMedicalRecord ? { fromAppointmentId: appt.id } : {}),
             });
@@ -241,7 +242,12 @@ export default function DoctorAppointmentDetail() {
     const doComplete = async () => {
         try {
             if (!appt?.id) return;
-            const ok = window.confirm("Xác nhận hoàn thành lịch khám này?");
+            const ok = await confirmAction({
+                title: "Hoàn thành lịch khám",
+                message: "Xác nhận lịch khám này đã hoàn thành?",
+                confirmText: "Hoàn thành",
+                tone: "primary",
+            });
             if (!ok) return;
 
             await completeAppointment(appt.id);
@@ -408,11 +414,7 @@ export default function DoctorAppointmentDetail() {
                         <div className="text-xs font-semibold uppercase text-slate-500">Thời gian</div>
                         <div className="mt-1 text-base font-semibold text-slate-900">
                             {formatDateTime(appt.scheduledAt)}
-                        </div>
-                        <div className="mt-1 text-sm text-slate-600">
-                            Thời lượng: {appt.durationMinutes ?? 30} phút
-                        </div>
-                    </div>
+                        </div>                    </div>
                 </div>
 
                 <div className="mt-4 rounded-2xl border border-slate-200 p-4">
@@ -459,61 +461,6 @@ export default function DoctorAppointmentDetail() {
                 <DialogTitle fontWeight={900}>Đổi lịch hẹn</DialogTitle>
                 <DialogContent dividers>
                     <div className="grid grid-cols-1 gap-3">
-                        <TextField
-                            label="Thời gian mới"
-                            type="datetime-local"
-                            value={rescheduleDraft.scheduledAt}
-                            onChange={(e) =>
-                                setRescheduleDraft((p) => ({ ...p, scheduledAt: e.target.value }))
-                            }
-                            InputLabelProps={{ shrink: true }}
-                            fullWidth
-                        />
-                        <TextField
-                            label="Lý do đổi lịch (tuỳ chọn)"
-                            value={rescheduleDraft.cancelReason}
-                            onChange={(e) =>
-                                setRescheduleDraft((p) => ({ ...p, cancelReason: e.target.value }))
-                            }
-                            fullWidth
-                        />
-                    </div>
-                </DialogContent>
-                <DialogActions sx={{ p: 2 }}>
-                    <Button variant="outlined" onClick={() => setRescheduleOpen(false)}>
-                        Hủy
-                    </Button>
-                    <Button variant="contained" onClick={doReschedule}>
-                        Lưu
-                    </Button>
-                </DialogActions>
-            </Dialog>
-
-            {/* Dialog: Follow-up */}
-            <Dialog open={followUpOpen} onClose={() => setFollowUpOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle fontWeight={900}>Tạo lịch tái khám</DialogTitle>
-                <DialogContent dividers>
-                    <div className="grid grid-cols-1 gap-3">
-                        <TextField
-                            label="Thời gian tái khám"
-                            type="datetime-local"
-                            value={followUpDraft.scheduledAt}
-                            onChange={(e) =>
-                                setFollowUpDraft((p) => ({ ...p, scheduledAt: e.target.value }))
-                            }
-                            InputLabelProps={{ shrink: true }}
-                            fullWidth
-                        />
-
-                        <TextField
-                            label="Thời lượng (phút)"
-                            value={followUpDraft.durationMinutes}
-                            onChange={(e) =>
-                                setFollowUpDraft((p) => ({ ...p, durationMinutes: e.target.value }))
-                            }
-                            fullWidth
-                        />
-
                         <TextField
                             label="Lý do"
                             value={followUpDraft.reason}

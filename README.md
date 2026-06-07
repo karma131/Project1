@@ -1,6 +1,6 @@
-# Clinic Management System
+# Hospital Management System
 
-Hệ thống quản lý phòng khám bao gồm **Admin – Doctor – Patient**, hỗ trợ quản lý người dùng, lịch hẹn, bệnh án và thanh toán.
+Hệ thống quản lý bệnh viện bao gồm **Admin – Doctor – Patient**, hỗ trợ quản lý người dùng, lịch hẹn, bệnh án và thanh toán.
 
 ---
 
